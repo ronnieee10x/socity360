@@ -73,16 +73,30 @@ CREATE INDEX IF NOT EXISTS idx_users_role ON user_accounts(role);
 CREATE TABLE IF NOT EXISTS refresh_tokens (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
-    token VARCHAR(255) NOT NULL UNIQUE,
+    token VARCHAR(512) NOT NULL UNIQUE,
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     revoked BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON refresh_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_token ON refresh_tokens(token);
 
--- 5. Buildings
+-- 5. Password Reset Tokens
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+    token VARCHAR(512) NOT NULL UNIQUE,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    used BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user ON password_reset_tokens(user_id);
+
+-- 6. Buildings
 CREATE TABLE IF NOT EXISTS buildings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
@@ -90,25 +104,27 @@ CREATE TABLE IF NOT EXISTS buildings (
     total_floors INT NOT NULL DEFAULT 1,
     description TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_society_building UNIQUE (society_id, name)
 );
 
 CREATE INDEX IF NOT EXISTS idx_buildings_society_id ON buildings(society_id);
 
--- 6. Wings
+-- 7. Wings
 CREATE TABLE IF NOT EXISTS wings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
     building_id UUID NOT NULL REFERENCES buildings(id) ON DELETE CASCADE,
     name VARCHAR(30) NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_building_wing UNIQUE (building_id, name)
 );
 
 CREATE INDEX IF NOT EXISTS idx_wings_society_id ON wings(society_id);
 CREATE INDEX IF NOT EXISTS idx_wings_building_id ON wings(building_id);
 
--- 7. Flats
+-- 8. Flats
 CREATE TABLE IF NOT EXISTS flats (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
@@ -120,13 +136,14 @@ CREATE TABLE IF NOT EXISTS flats (
     square_feet NUMERIC(8,2) NOT NULL,
     occupancy_status VARCHAR(30) NOT NULL DEFAULT 'VACANT',
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_wing_flat UNIQUE (wing_id, flat_number)
 );
 
 CREATE INDEX IF NOT EXISTS idx_flats_society_id ON flats(society_id);
 CREATE INDEX IF NOT EXISTS idx_flats_building_wing ON flats(building_id, wing_id);
 
--- 8. Occupancies
+-- 9. Occupancies
 CREATE TABLE IF NOT EXISTS occupancies (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
@@ -145,7 +162,7 @@ CREATE TABLE IF NOT EXISTS occupancies (
 CREATE INDEX IF NOT EXISTS idx_occupancies_society ON occupancies(society_id);
 CREATE INDEX IF NOT EXISTS idx_occupancies_flat_user ON occupancies(flat_id, user_id);
 
--- 9. Visitor Entries
+-- 10. Visitor Entries
 CREATE TABLE IF NOT EXISTS visitor_entries (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
@@ -162,13 +179,14 @@ CREATE TABLE IF NOT EXISTS visitor_entries (
     approved_by UUID REFERENCES user_accounts(id),
     vehicle_number VARCHAR(30),
     photo_url VARCHAR(255),
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_visitors_society_status ON visitor_entries(society_id, status);
 CREATE INDEX IF NOT EXISTS idx_visitors_flat ON visitor_entries(flat_id);
 
--- 10. Complaints
+-- 11. Complaints
 CREATE TABLE IF NOT EXISTS complaints (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
@@ -191,7 +209,7 @@ CREATE TABLE IF NOT EXISTS complaints (
 CREATE INDEX IF NOT EXISTS idx_complaints_society_status ON complaints(society_id, status);
 CREATE INDEX IF NOT EXISTS idx_complaints_ticket ON complaints(ticket_number);
 
--- 11. Invoices
+-- 12. Invoices
 CREATE TABLE IF NOT EXISTS invoices (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
@@ -210,7 +228,7 @@ CREATE TABLE IF NOT EXISTS invoices (
 CREATE INDEX IF NOT EXISTS idx_invoices_society_flat ON invoices(society_id, flat_id);
 CREATE INDEX IF NOT EXISTS idx_invoices_status ON invoices(status);
 
--- 12. Payments
+-- 13. Payments
 CREATE TABLE IF NOT EXISTS payments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
@@ -221,12 +239,14 @@ CREATE TABLE IF NOT EXISTS payments (
     payment_method VARCHAR(30) NOT NULL,
     transaction_reference VARCHAR(100) NOT NULL UNIQUE,
     payment_status VARCHAR(25) NOT NULL DEFAULT 'SUCCESS',
-    paid_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    paid_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_payments_society_invoice ON payments(society_id, invoice_id);
 
--- 13. Facilities
+-- 14. Facilities
 CREATE TABLE IF NOT EXISTS facilities (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
@@ -236,12 +256,13 @@ CREATE TABLE IF NOT EXISTS facilities (
     opening_time TIME NOT NULL,
     closing_time TIME NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_facilities_society ON facilities(society_id);
 
--- 14. Facility Bookings
+-- 15. Facility Bookings
 CREATE TABLE IF NOT EXISTS facility_bookings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
@@ -253,12 +274,13 @@ CREATE TABLE IF NOT EXISTS facility_bookings (
     end_time TIME NOT NULL,
     status VARCHAR(25) NOT NULL DEFAULT 'CONFIRMED',
     total_cost NUMERIC(8,2) NOT NULL DEFAULT 0.00,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_bookings_facility_date ON facility_bookings(facility_id, booking_date, status);
 
--- 15. Notices
+-- 16. Notices
 CREATE TABLE IF NOT EXISTS notices (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
@@ -268,21 +290,24 @@ CREATE TABLE IF NOT EXISTS notices (
     priority VARCHAR(20) NOT NULL DEFAULT 'NORMAL',
     published_by UUID NOT NULL REFERENCES user_accounts(id),
     expires_at TIMESTAMP WITH TIME ZONE,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_notices_society ON notices(society_id);
 
--- 16. Notice Reads
+-- 17. Notice Reads
 CREATE TABLE IF NOT EXISTS notice_reads (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     notice_id UUID NOT NULL REFERENCES notices(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
     read_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_notice_user_read UNIQUE (notice_id, user_id)
 );
 
--- 17. Audit Logs
+-- 18. Audit Logs
 CREATE TABLE IF NOT EXISTS audit_logs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     society_id UUID,
@@ -293,7 +318,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     resource_id VARCHAR(100),
     ip_address VARCHAR(45),
     details TEXT,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_society_action ON audit_logs(society_id, action);

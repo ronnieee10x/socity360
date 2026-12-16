@@ -62,7 +62,9 @@ public class JwtTokenProvider {
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
         JwtBuilder builder = Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(user.getId().toString())
+                .claim("type", "access")
                 .claim("email", user.getEmail())
                 .claim("fullName", user.getFullName())
                 .claim("role", user.getRole().name())
@@ -82,7 +84,9 @@ public class JwtTokenProvider {
         Date expiryDate = new Date(now.getTime() + refreshTokenExpirationMs);
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(user.getId().toString())
+                .claim("type", "refresh")
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(key)
@@ -95,6 +99,14 @@ public class JwtTokenProvider {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
+    }
+
+    public String getTokenType(String token) {
+        return getClaimsFromToken(token).get("type", String.class);
+    }
+
+    public String getTokenId(String token) {
+        return getClaimsFromToken(token).getId();
     }
 
     public UUID getUserIdFromToken(String token) {

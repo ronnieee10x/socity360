@@ -51,8 +51,18 @@ class JwtTokenProviderTest {
         );
         user.setId(UUID.randomUUID());
 
-        String token = provider.generateAccessToken(user);
-        assertTrue(provider.validateToken(token));
-        assertEquals(user.getId(), provider.getUserIdFromToken(token));
+        String accessToken = provider.generateAccessToken(user);
+        String accessToken2 = provider.generateAccessToken(user);
+        String refreshToken = provider.generateRefreshToken(user);
+
+        assertTrue(provider.validateToken(accessToken));
+        assertTrue(provider.validateToken(refreshToken));
+        assertEquals(user.getId(), provider.getUserIdFromToken(accessToken));
+        assertEquals("access", provider.getTokenType(accessToken));
+        assertEquals("refresh", provider.getTokenType(refreshToken));
+        assertNotNull(provider.getTokenId(accessToken));
+        assertNotNull(provider.getTokenId(refreshToken));
+        assertNotEquals(provider.getTokenId(accessToken), provider.getTokenId(accessToken2));
+        assertNotEquals(provider.getTokenId(accessToken), provider.getTokenId(refreshToken));
     }
 }
