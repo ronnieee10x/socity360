@@ -399,8 +399,8 @@ This project was developed by the engineering team below. Feel free to connect w
 | **Mrunmayee Jadhav** | Frontend Lead, UI/UX Design, Integration & Cybersecurity | [@mrunmayee2113](https://github.com/mrunmayee2113) |
 | **Saksham Kale** | Manual Testing & Bug Reporting | [@SakshamKale](https://github.com/SakshamKale) |
 | **Samiksha Nagrale** | Technical Documentation & Report |[@samikshanagrale2724](https://github.com/samikshanagrale2724) |
-| **Teammate 5** | Requirement Gathering & Research | yet to add |
-| **Teammate 6** | Presentation & Project Coordination | yet to add |
+| **Sneha Chakure** | Requirement Gathering & Research | [@snehaa08x](https://github.com/snehaa08x) |
+| **Anjali Bandare** | Presentation & Project Coordination | [@aanjali04!](https://github.com/aanjali04!) |
 
 ---
 
