@@ -1,7 +1,6 @@
 package com.society360.controller;
 
 import com.society360.dto.request.GenerateBatchInvoicesRequest;
-import com.society360.dto.request.SimulatePaymentRequest;
 import com.society360.dto.response.ApiResponse;
 import com.society360.dto.response.InvoiceResponseDto;
 import com.society360.dto.response.PaymentReceiptDto;
@@ -52,15 +51,6 @@ public class FinanceController {
     public ResponseEntity<ApiResponse<List<InvoiceResponseDto>>> getMyInvoices() {
         List<InvoiceResponseDto> invoices = financeService.getMyInvoices();
         return ResponseEntity.ok(ApiResponse.success(invoices));
-    }
-
-    @PostMapping("/payments/simulate")
-    @PreAuthorize("hasAnyRole('FLAT_OWNER', 'TENANT')")
-    @Operation(summary = "Execute simulated payment for an invoice via payment gateway")
-    public ResponseEntity<ApiResponse<PaymentReceiptDto>> simulatePayment(
-            @Valid @RequestBody SimulatePaymentRequest request) {
-        PaymentReceiptDto receipt = financeService.simulatePayment(request);
-        return ResponseEntity.ok(ApiResponse.success("Payment processed successfully", receipt));
     }
 
     @GetMapping("/receipts/{receiptNumber}")

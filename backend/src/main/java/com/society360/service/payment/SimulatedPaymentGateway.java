@@ -2,12 +2,14 @@ package com.society360.service.payment;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 
 @Component
+@Profile({"dev", "demo"})
 public class SimulatedPaymentGateway implements PaymentGateway {
 
     private static final Logger log = LoggerFactory.getLogger(SimulatedPaymentGateway.class);
@@ -21,8 +23,8 @@ public class SimulatedPaymentGateway implements PaymentGateway {
             String paymentMethod,
             String paymentAccountOrVpa) {
 
-        log.info("Processing simulated transaction for invoice={}, amount={}, method={}, account={}",
-                invoiceNumber, amount, paymentMethod, paymentAccountOrVpa);
+        log.info("Processing simulated transaction for invoice={}, amount={}, method={}",
+                invoiceNumber, amount, paymentMethod);
 
         // Generate realistic transaction reference e.g. TXN-S360-9B2F4C81
         StringBuilder sb = new StringBuilder("TXN-S360-");

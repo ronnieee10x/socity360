@@ -4,6 +4,7 @@ import com.society360.domain.common.TenantBaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,6 +37,10 @@ public class Invoice extends TenantBaseEntity {
 
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
 
     public Invoice() {}
 
@@ -112,5 +117,13 @@ public class Invoice extends TenantBaseEntity {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 }

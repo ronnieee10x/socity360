@@ -1,5 +1,6 @@
 package com.society360.service.impl;
 
+import com.society360.domain.auth.Role;
 import com.society360.domain.auth.UserAccount;
 import com.society360.domain.finance.Invoice;
 import com.society360.domain.finance.Payment;
@@ -20,6 +21,8 @@ import com.society360.service.FinanceService;
 import com.society360.service.payment.PaymentGateway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -45,7 +48,7 @@ public class FinanceServiceImpl implements FinanceService {
     private final SocietyRepository societyRepository;
     private final OccupancyRepository occupancyRepository;
     private final UserAccountRepository userRepository;
-    private final PaymentGateway paymentGateway;
+    private final ObjectProvider<PaymentGateway> paymentGatewayProvider;
 
     private static final String ALPHANUMERIC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private final SecureRandom random = new SecureRandom();
@@ -58,7 +61,7 @@ public class FinanceServiceImpl implements FinanceService {
             SocietyRepository societyRepository,
             OccupancyRepository occupancyRepository,
             UserAccountRepository userRepository,
-            PaymentGateway paymentGateway) {
+            ObjectProvider<PaymentGateway> paymentGatewayProvider) {
         this.invoiceRepository = invoiceRepository;
         this.paymentRepository = paymentRepository;
         this.flatRepository = flatRepository;
@@ -66,7 +69,7 @@ public class FinanceServiceImpl implements FinanceService {
         this.societyRepository = societyRepository;
         this.occupancyRepository = occupancyRepository;
         this.userRepository = userRepository;
-        this.paymentGateway = paymentGateway;
+        this.paymentGatewayProvider = paymentGatewayProvider;
     }
 
     private UUID requireTenantId() {
@@ -173,19 +176,30 @@ public class FinanceServiceImpl implements FinanceService {
         UUID societyId = requireTenantId();
         UserAccount user = getCurrentUser();
 
-        Invoice invoice = invoiceRepository.findById(request.getInvoiceId())
-                .filter(i -> i.getSocietyId().equals(societyId))
+        PaymentGateway gateway = paymentGatewayProvider.getIfAvailable();
+        if (gateway == null) {
+            throw new AccessDeniedException("Simulated payment processing is only available in dev/demo profiles");
+        }
+
+        Invoice invoice = invoiceRepository.findWithLockByIdAndSocietyId(request.getInvoiceId(), societyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice not found in your society"));
 
-        if ("PAID".equalsIgnoreCase(invoice.getStatus())) {
+        boolean flatOwnedByUser = occupancyRepository.existsBySocietyIdAndUserIdAndFlatIdAndStatus(
+                societyId, user.getId(), invoice.getFlatId(), "APPROVED");
+        if (!flatOwnedByUser) {
+            throw new AccessDeniedException("You can only pay invoices belonging to a flat where you hold an APPROVED occupancy");
+        }
+
+        if ("PAID".equalsIgnoreCase(invoice.getStatus())
+                || paymentRepository.findBySocietyIdAndInvoiceId(societyId, invoice.getId()).isPresent()) {
             throw new BadRequestException("This invoice has already been fully paid.");
         }
 
         BigDecimal totalPayable = invoice.getAmount().add(
                 invoice.getLateFee() != null ? invoice.getLateFee() : BigDecimal.ZERO);
 
-        // Process through simulated payment gateway
-        PaymentGateway.PaymentGatewayResult gatewayResult = paymentGateway.processPayment(
+        // Process through simulated payment gateway without passing sensitive PII into logs
+        PaymentGateway.PaymentGatewayResult gatewayResult = gateway.processPayment(
                 invoice.getInvoiceNumber(),
                 totalPayable,
                 request.getPaymentMethod(),
@@ -224,12 +238,21 @@ public class FinanceServiceImpl implements FinanceService {
     @Transactional(readOnly = true)
     public PaymentReceiptDto getReceipt(String receiptNumber) {
         UUID societyId = requireTenantId();
+        UserAccount caller = getCurrentUser();
 
         Payment payment = paymentRepository.findBySocietyIdAndReceiptNumber(societyId, receiptNumber)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment receipt not found"));
 
         Invoice invoice = invoiceRepository.findById(payment.getInvoiceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
+
+        if (caller.getRole() == Role.FLAT_OWNER || caller.getRole() == Role.TENANT) {
+            boolean ownsFlat = occupancyRepository.findAllByUserId(caller.getId()).stream()
+                    .anyMatch(o -> invoice.getFlatId().equals(o.getFlatId()) && "APPROVED".equalsIgnoreCase(o.getStatus()));
+            if (!ownsFlat) {
+                throw new AccessDeniedException("You are not authorized to view receipts for another flat");
+            }
+        }
 
         UserAccount user = userRepository.findById(payment.getPaidBy())
                 .orElse(null);

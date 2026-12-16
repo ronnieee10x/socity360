@@ -1,17 +1,21 @@
 package com.society360.security;
 
+import com.society360.controller.SimulatedPaymentController;
 import com.society360.domain.auth.Role;
 import com.society360.domain.auth.UserAccount;
 import com.society360.repository.UserAccountRepository;
+import com.society360.service.payment.PaymentGateway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -46,8 +50,15 @@ class SecurityProfileRestrictionTest {
     @Autowired
     private UserAccountRepository userRepository;
 
+    @Autowired
+    private ApplicationContext applicationContext;
+
     @Test
     void nonDevProfileLocksDownH2ConsoleAndSwaggerFromPublicOrResidentAccess() throws Exception {
+        assertTrue(applicationContext.getBeansOfType(PaymentGateway.class).isEmpty(),
+                "SimulatedPaymentGateway must not exist outside dev/demo profiles");
+        assertTrue(applicationContext.getBeansOfType(SimulatedPaymentController.class).isEmpty(),
+                "SimulatedPaymentController must not exist outside dev/demo profiles");
         mockMvc.perform(get("/api-docs"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("X-Frame-Options", "DENY"));

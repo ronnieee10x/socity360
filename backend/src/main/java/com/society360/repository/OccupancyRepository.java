@@ -16,5 +16,6 @@ public interface OccupancyRepository extends TenantAwareRepository<Occupancy, UU
     Optional<Occupancy> findByUserIdAndStatus(UUID userId, String status);
     Optional<Occupancy> findFirstByUserIdOrderByCreatedAtDesc(UUID userId);
     boolean existsByFlatIdAndStatus(UUID flatId, String status);
+    boolean existsBySocietyIdAndUserIdAndFlatIdAndStatus(UUID societyId, UUID userId, UUID flatId, String status);
     List<Occupancy> findAllByFlatId(UUID flatId);
 }

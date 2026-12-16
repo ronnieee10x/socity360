@@ -16,4 +16,6 @@ public interface PaymentRepository extends TenantAwareRepository<Payment, UUID> 
     Optional<Payment> findBySocietyIdAndReceiptNumber(UUID societyId, String receiptNumber);
 
     Optional<Payment> findBySocietyIdAndInvoiceId(UUID societyId, UUID invoiceId);
+
+    long countBySocietyIdAndInvoiceId(UUID societyId, UUID invoiceId);
 }
