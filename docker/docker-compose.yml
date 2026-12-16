@@ -36,7 +36,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/society360_db
       DB_USERNAME: society360_user
       DB_PASSWORD: society360_password
-      SOCIETY360_JWT_SECRET: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set to a Base64 string of >= 32 bytes (openssl rand -base64 48)}
 
   frontend:
     build:

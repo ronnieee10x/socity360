@@ -15,7 +15,7 @@ spring:
 
 society360:
   jwt:
-    secret: ${JWT_SECRET:${SOCIETY360_JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}}
+    secret: ${JWT_SECRET:}
     access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:3600000} # 1 hour
     refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000} # 7 days
   cors:

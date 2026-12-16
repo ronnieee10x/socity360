@@ -233,7 +233,11 @@ This mode requires **no database setup**. The backend automatically boots an in-
 ```bash
 # Copy the template to .env
 cp .env.example .env
+
+# Generate a secure 48-byte Base64 JWT secret and export / place in .env as JWT_SECRET
+openssl rand -base64 48
 ```
+> **Important:** `JWT_SECRET` must be set as a standard Base64 string that decodes to **at least 32 bytes (256 bits)**. Backend startup will fail if it is missing, invalid Base64, or shorter than 32 bytes.
 
 #### 2. Start the Java Spring Boot Backend
 Open a terminal in the project root:

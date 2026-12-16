@@ -3,7 +3,6 @@ package com.society360.security;
 import com.society360.domain.auth.Role;
 import com.society360.domain.auth.UserAccount;
 import io.jsonwebtoken.*;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.util.Base64;
 import java.util.Date;
 import java.util.UUID;
 
@@ -18,16 +18,40 @@ import java.util.UUID;
 public class JwtTokenProvider {
 
     private static final Logger logger = LoggerFactory.getLogger(JwtTokenProvider.class);
+    private static final int MIN_SECRET_BYTES = 32;
 
     private final SecretKey key;
     private final long jwtExpirationMs;
     private final long refreshTokenExpirationMs;
 
     public JwtTokenProvider(
-            @Value("${society360.jwt.secret:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}") String jwtSecret,
+            @Value("${society360.jwt.secret:}") String jwtSecret,
             @Value("${society360.jwt.access-token-expiration-ms:3600000}") long jwtExpirationMs,
             @Value("${society360.jwt.refresh-token-expiration-ms:604800000}") long refreshTokenExpirationMs) {
-        byte[] keyBytes = Decoders.BASE64.decode(jwtSecret);
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException(
+                    "JWT_SECRET is missing or blank. Configure a Base64-encoded key of at least 32 bytes " +
+                    "(e.g. generate with: openssl rand -base64 48)."
+            );
+        }
+
+        final byte[] keyBytes;
+        try {
+            keyBytes = Base64.getDecoder().decode(jwtSecret.trim());
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be valid standard Base64. Generate one with: openssl rand -base64 48",
+                    ex
+            );
+        }
+
+        if (keyBytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "JWT_SECRET decoded length is " + keyBytes.length + " bytes, but HMAC-SHA256 requires at least " +
+                    MIN_SECRET_BYTES + " bytes (256 bits). Generate a valid secret with: openssl rand -base64 48"
+            );
+        }
+
         this.key = Keys.hmacShaKeyFor(keyBytes);
         this.jwtExpirationMs = jwtExpirationMs;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;

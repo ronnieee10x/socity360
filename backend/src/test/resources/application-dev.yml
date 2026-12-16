@@ -1,0 +1,6 @@
+# Test-only configuration loaded under dev profile during Maven test runs.
+# Never shipped in production artifacts (src/test/resources).
+society360:
+  jwt:
+    # 48-byte test-only key encoded in standard Base64
+    secret: dGVzdC1vbmx5LXNvY2lldHkzNjAtc2VjcmV0LWtleS1mb3ItanVuaXQtaW50ZWdyYXRpb24tdGVzdHM=
