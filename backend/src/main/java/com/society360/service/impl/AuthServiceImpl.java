@@ -306,7 +306,12 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException("Current password is incorrect");
         }
 
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPasswordHash())) {
+            throw new BadRequestException("New password must differ from your current password");
+        }
+
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setMustChangePassword(false);
         userRepository.save(user);
         refreshTokenRepository.deleteByUserId(user.getId());
 

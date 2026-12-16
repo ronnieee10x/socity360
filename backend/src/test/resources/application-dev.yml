@@ -4,3 +4,5 @@ society360:
   jwt:
     # 48-byte test-only key encoded in standard Base64
     secret: dGVzdC1vbmx5LXNvY2lldHkzNjAtc2VjcmV0LWtleS1mb3ItanVuaXQtaW50ZWdyYXRpb24tdGVzdHM=
+  superadmin:
+    password: TestBootstrapAdmin@123

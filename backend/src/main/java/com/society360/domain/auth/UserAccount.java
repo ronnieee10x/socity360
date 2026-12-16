@@ -30,6 +30,9 @@ public class UserAccount extends BaseEntity {
     @Column(name = "status", nullable = false, length = 25)
     private String status = "ACTIVE"; // PENDING_VERIFICATION, ACTIVE, SUSPENDED, DEACTIVATED
 
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword = false;
+
     @Column(name = "avatar_url", length = 255)
     private String avatarUrl;
 
@@ -99,6 +102,14 @@ public class UserAccount extends BaseEntity {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
     }
 
     public String getAvatarUrl() {

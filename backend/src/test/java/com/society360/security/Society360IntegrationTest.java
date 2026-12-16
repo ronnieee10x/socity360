@@ -41,7 +41,7 @@ public class Society360IntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    private record SessionTokens(String accessToken, String refreshToken, UUID userId, UUID societyId, String role, String status) {}
+    private record SessionTokens(String accessToken, String refreshToken, UUID userId, UUID societyId, String role, String status, boolean mustChangePassword) {}
 
     private record PropertySetup(UUID societyId, UUID buildingId, UUID wingId, UUID flat101Id, UUID flat102Id) {}
 
@@ -61,12 +61,51 @@ public class Society360IntegrationTest {
                 UUID.fromString(user.path("id").asText()),
                 user.hasNonNull("societyId") ? UUID.fromString(user.path("societyId").asText()) : null,
                 user.path("role").asText(),
-                user.path("status").asText()
+                user.path("status").asText(),
+                user.path("mustChangePassword").asBoolean(false)
         );
     }
 
     private SessionTokens superAdminLogin() throws Exception {
-        return login("superadmin@society360.com", "Admin@12345");
+        String initialPass = "TestBootstrapAdmin@123";
+        String rotatedPass = "RotatedSuperPass@456";
+
+        MvcResult attempt = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "superadmin@society360.com",
+                                "password", initialPass
+                        ))))
+                .andReturn();
+
+        if (attempt.getResponse().getStatus() != 200) {
+            return login("superadmin@society360.com", rotatedPass);
+        }
+
+        JsonNode data = objectMapper.readTree(attempt.getResponse().getContentAsString()).path("data");
+        String accessToken = data.path("accessToken").asText();
+        if (data.path("user").path("mustChangePassword").asBoolean(false)) {
+            mockMvc.perform(post("/api/v1/auth/change-password")
+                            .header("Authorization", "Bearer " + accessToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "currentPassword", initialPass,
+                                    "newPassword", rotatedPass
+                            ))))
+                    .andExpect(status().isOk());
+            return login("superadmin@society360.com", rotatedPass);
+        }
+
+        JsonNode user = data.path("user");
+        return new SessionTokens(
+                accessToken,
+                data.path("refreshToken").asText(),
+                UUID.fromString(user.path("id").asText()),
+                null,
+                user.path("role").asText(),
+                user.path("status").asText(),
+                false
+        );
     }
 
     private UUID applyAndApproveSociety(String suffix, String adminEmail, String adminPassword) throws Exception {
@@ -236,7 +275,8 @@ public class Society360IntegrationTest {
                 UUID.fromString(user.path("id").asText()),
                 UUID.fromString(user.path("societyId").asText()),
                 user.path("role").asText(),
-                user.path("status").asText()
+                user.path("status").asText(),
+                user.path("mustChangePassword").asBoolean(false)
         );
     }
 
@@ -962,5 +1002,49 @@ public class Society360IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("refreshToken", superAdmin.accessToken()))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void superAdminMustChangeInitialBootstrapPasswordBeforeAccessingPlatformEndpoints() throws Exception {
+        SessionTokens firstLogin = login("superadmin@society360.com", "TestBootstrapAdmin@123");
+        assertTrue(firstLogin.mustChangePassword());
+
+        // Super admin dashboard MUST be blocked until temporary password is changed
+        mockMvc.perform(get("/api/v1/super-admin/dashboard")
+                        .header("Authorization", "Bearer " + firstLogin.accessToken()))
+                .andExpect(status().isForbidden());
+
+        // /auth/me and /auth/change-password remain accessible
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header("Authorization", "Bearer " + firstLogin.accessToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mustChangePassword").value(true));
+
+        // Same password rejected
+        mockMvc.perform(post("/api/v1/auth/change-password")
+                        .header("Authorization", "Bearer " + firstLogin.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "currentPassword", "TestBootstrapAdmin@123",
+                                "newPassword", "TestBootstrapAdmin@123"
+                        ))))
+                .andExpect(status().isBadRequest());
+
+        // Valid new password clears mustChangePassword and unlocks access
+        mockMvc.perform(post("/api/v1/auth/change-password")
+                        .header("Authorization", "Bearer " + firstLogin.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "currentPassword", "TestBootstrapAdmin@123",
+                                "newPassword", "NewAdminSecret@789"
+                        ))))
+                .andExpect(status().isOk());
+
+        SessionTokens nextLogin = login("superadmin@society360.com", "NewAdminSecret@789");
+        assertFalse(nextLogin.mustChangePassword());
+
+        mockMvc.perform(get("/api/v1/super-admin/dashboard")
+                        .header("Authorization", "Bearer " + nextLogin.accessToken()))
+                .andExpect(status().isOk());
     }
 }

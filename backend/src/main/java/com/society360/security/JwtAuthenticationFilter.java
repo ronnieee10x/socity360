@@ -48,6 +48,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             "/api/v1/health"
     );
 
+    private static final List<String> FORCE_PASSWORD_CHANGE_ALLOWED_PATHS = List.of(
+            "/api/v1/auth/me",
+            "/api/v1/auth/change-password",
+            "/api/v1/auth/logout",
+            "/api/v1/health"
+    );
+
     private final JwtTokenProvider tokenProvider;
     private final UserAccountRepository userRepository;
     private final SocietyRepository societyRepository;
@@ -113,6 +120,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     }
                 }
 
+                // 3. Enforce first-login password change before allowing access to operational APIs
+                if (user.isMustChangePassword() && !isAllowedForPasswordChange(request.getRequestURI())) {
+                    SecurityContextHolder.clearContext();
+                    writeForbidden(response, "Password change required: please update your initial password before continuing.");
+                    return;
+                }
+
                 CustomUserPrincipal principal = new CustomUserPrincipal(user);
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
@@ -135,6 +149,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private boolean isAllowedForPendingResident(String uri) {
         if (uri == null) return false;
         return PENDING_RESIDENT_ALLOWED_PATHS.stream().anyMatch(uri::equals);
+    }
+
+    private boolean isAllowedForPasswordChange(String uri) {
+        if (uri == null) return false;
+        return FORCE_PASSWORD_CHANGE_ALLOWED_PATHS.stream().anyMatch(uri::equals);
     }
 
     private void writeForbidden(HttpServletResponse response, String message) throws IOException {

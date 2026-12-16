@@ -71,6 +71,8 @@ class SecurityProfileRestrictionTest {
 
         UserAccount superAdmin = userRepository.findByEmail("superadmin@society360.com")
                 .orElseThrow();
+        superAdmin.setMustChangePassword(false);
+        superAdmin = userRepository.save(superAdmin);
         String superAdminToken = tokenProvider.generateAccessToken(superAdmin);
 
         mockMvc.perform(get("/api-docs")

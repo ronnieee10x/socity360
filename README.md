@@ -271,22 +271,23 @@ npm run dev
 
 ---
 
-### Default Platform Credentials
+### Initial Platform Super Admin Bootstrap
 
-When the backend starts on a fresh database, it automatically provisions the initial **Platform Super Administrator**:
+When starting on a fresh database, configure `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` in `.env` (or environment variables). Outside the `dev` profile, backend startup **fails** if `SUPERADMIN_PASSWORD` is unset.
 
-| Field | Default Value | Environment Override | Privileges |
-|---|---|---|---|
-| **Login URL** | `http://localhost:3000/login` | — | Sign in here |
-| **Email** | `superadmin@society360.com` | `SUPERADMIN_EMAIL` | Global Platform Operator |
-| **Password** | `Admin@12345` | `SUPERADMIN_PASSWORD` | Full cross-tenant governance |
-| **Role** | `PLATFORM_SUPER_ADMIN` | — | Approve new societies, telemetry |
+| Field | Value / Env Variable | Notes |
+|---|---|---|
+| **Login URL** | `http://localhost:3000/login` | Sign in here |
+| **Email** | `SUPERADMIN_EMAIL` (default `superadmin@society360.com`) | Global Platform Operator |
+| **Initial Password** | `SUPERADMIN_PASSWORD` (no default password) | Must be changed immediately on first login (`must_change_password`) |
+| **Role** | `PLATFORM_SUPER_ADMIN` | Approve new societies, governance & telemetry |
 
 #### Complete Real-World Onboarding Workflow:
-1. **Apply for a Society:** Go to `http://localhost:3000/register-society` and submit a society onboarding application.
-2. **Super Admin Approval:** Sign in as Super Admin (`superadmin@society360.com` / `Admin@12345`), open **Society Applications**, and click **Approve**.
-3. **Workspace Provisioned:** The society workspace is created, and the Society Admin can now log in to add wings, flats, and staff.
-4. **Resident Sign Up & KYC:** Residents register at `http://localhost:3000/register` and submit their flat join request. Once verified by the admin or committee member, their flat dashboard is unlocked!
+1. **Configure & Bootstrap:** Set `JWT_SECRET` and `SUPERADMIN_PASSWORD` in your environment before launching.
+2. **Apply for a Society:** Go to `http://localhost:3000/register-society` and submit a society onboarding application.
+3. **Super Admin Approval:** Sign in with your configured Super Admin credentials (complete the mandatory first-login password change if prompted), open **Society Applications**, and click **Approve**.
+4. **Workspace Provisioned:** The society workspace is created, and the Society Admin can now log in to add wings, flats, and staff.
+5. **Resident Sign Up & KYC:** Residents register at `http://localhost:3000/register` and submit their flat join request. Once verified by the admin or committee member, their flat dashboard is unlocked!
 
 ---
 

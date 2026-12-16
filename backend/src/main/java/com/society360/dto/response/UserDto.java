@@ -15,6 +15,7 @@ public class UserDto {
     private String societyName;
     private String societyCode;
     private String status;
+    private boolean mustChangePassword;
     private String avatarUrl;
 
     public UserDto() {}
@@ -29,6 +30,7 @@ public class UserDto {
         this.societyName = societyName;
         this.societyCode = societyCode;
         this.status = user.getStatus();
+        this.mustChangePassword = user.isMustChangePassword();
         this.avatarUrl = user.getAvatarUrl();
     }
 
@@ -102,6 +104,14 @@ public class UserDto {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
     }
 
     public String getAvatarUrl() {

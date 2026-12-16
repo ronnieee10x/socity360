@@ -19,6 +19,7 @@ export interface User {
   societyName?: string;
   societyCode?: string;
   status: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
+  mustChangePassword?: boolean;
   avatarUrl?: string;
   flatId?: string;
   flatNumber?: string;
@@ -282,6 +283,7 @@ export interface Notice {
   expiresAt?: string;
   createdAt: string;
   readCount?: number;
+  read?: boolean;
   isRead?: boolean;
 }
 
