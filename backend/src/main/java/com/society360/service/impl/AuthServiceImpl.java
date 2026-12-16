@@ -22,7 +22,8 @@ import com.society360.security.JwtTokenProvider;
 import com.society360.service.AuthService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -51,9 +52,7 @@ public class AuthServiceImpl implements AuthService {
     private final AuditLogRepository auditLogRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
-
-    @Value("${spring.profiles.active:dev}")
-    private String activeProfile;
+    private final Environment environment;
 
     public AuthServiceImpl(
             UserAccountRepository userRepository,
@@ -62,7 +61,8 @@ public class AuthServiceImpl implements AuthService {
             SocietyRepository societyRepository,
             AuditLogRepository auditLogRepository,
             PasswordEncoder passwordEncoder,
-            JwtTokenProvider tokenProvider) {
+            JwtTokenProvider tokenProvider,
+            Environment environment) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
@@ -70,6 +70,7 @@ public class AuthServiceImpl implements AuthService {
         this.auditLogRepository = auditLogRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenProvider = tokenProvider;
+        this.environment = environment;
     }
 
     @Override
@@ -253,7 +254,7 @@ public class AuthServiceImpl implements AuthService {
             ));
 
             log.info("Password reset token generated for {} (expires in 30 mins)", user.getEmail());
-            if ("dev".equalsIgnoreCase(activeProfile)) {
+            if (environment.acceptsProfiles(Profiles.of("dev"))) {
                 result.put("devResetToken", tokenStr);
             }
         });
