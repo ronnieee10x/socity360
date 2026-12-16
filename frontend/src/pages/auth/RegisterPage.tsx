@@ -46,8 +46,8 @@ export const RegisterPage: React.FC = () => {
     e.preventDefault();
     setError(null);
 
-    if (!fullName || !email || !phone || !password) {
-      setError('Please fill in all required fields.');
+    if (!fullName || !email || !phone || !password || !selectedSocietyId) {
+      setError('Please fill in all required fields and select your housing society.');
       return;
     }
 
@@ -166,17 +166,18 @@ export const RegisterPage: React.FC = () => {
               </div>
             </div>
 
-            {societies.length > 0 && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Select Housing Society</label>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Select Housing Society *</label>
+              {societies.length > 0 ? (
                 <div className="relative">
                   <Building2 className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
                   <select
+                    required
                     value={selectedSocietyId}
                     onChange={(e) => setSelectedSocietyId(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
                   >
-                    <option value="">-- Choose Society (Optional) --</option>
+                    <option value="">-- Choose Your Housing Society --</option>
                     {societies.map((soc) => (
                       <option key={soc.id} value={soc.id}>
                         {soc.name} ({soc.city})
@@ -184,8 +185,12 @@ export const RegisterPage: React.FC = () => {
                     ))}
                   </select>
                 </div>
-              </div>
-            )}
+              ) : (
+                <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg p-2.5">
+                  No approved societies available yet. Register your society first or contact your society administrator.
+                </p>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

@@ -116,17 +116,17 @@ public class AuthServiceImpl implements AuthService {
             throw new DuplicateResourceException("An account already exists with this email address");
         }
 
-        String societyName = null;
-        String societyCode = null;
-        if (request.getSocietyId() != null) {
-            Society society = societyRepository.findById(request.getSocietyId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Selected housing society was not found"));
-            if (!"ACTIVE".equalsIgnoreCase(society.getStatus())) {
-                throw new BadRequestException("Selected society is not currently accepting registrations");
-            }
-            societyName = society.getName();
-            societyCode = society.getCode();
+        if (request.getSocietyId() == null) {
+            throw new BadRequestException("Housing society selection is required");
         }
+
+        Society society = societyRepository.findById(request.getSocietyId())
+                .orElseThrow(() -> new ResourceNotFoundException("Selected housing society was not found"));
+        if (!"ACTIVE".equalsIgnoreCase(society.getStatus())) {
+            throw new BadRequestException("Selected society is not currently accepting registrations");
+        }
+        String societyName = society.getName();
+        String societyCode = society.getCode();
 
         UserAccount user = new UserAccount();
         user.setEmail(email);
@@ -167,18 +167,18 @@ public class AuthServiceImpl implements AuthService {
         UserAccount user = userRepository.findById(refreshToken.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        if ("SUSPENDED".equalsIgnoreCase(user.getStatus()) || "DEACTIVATED".equalsIgnoreCase(user.getStatus())) {
-            throw new AccessDeniedException("Account has been " + user.getStatus().toLowerCase());
+        if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+            throw new AccessDeniedException("Account is not active (status: " + user.getStatus().toLowerCase() + ")");
         }
 
         String societyName = null;
         String societyCode = null;
         if (user.getSocietyId() != null) {
             Society s = societyRepository.findById(user.getSocietyId()).orElse(null);
+            if ((s == null || !"ACTIVE".equalsIgnoreCase(s.getStatus())) && user.getRole() != Role.PLATFORM_SUPER_ADMIN) {
+                throw new AccessDeniedException("Society workspace is currently suspended or inactive");
+            }
             if (s != null) {
-                if (!"ACTIVE".equalsIgnoreCase(s.getStatus()) && user.getRole() != Role.PLATFORM_SUPER_ADMIN) {
-                    throw new AccessDeniedException("Society workspace is currently suspended");
-                }
                 societyName = s.getName();
                 societyCode = s.getCode();
             }

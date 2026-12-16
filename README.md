@@ -179,7 +179,7 @@ flowchart TD
 
 ### The 5 Simple Steps:
 1. **Frontend Action:** A user clicks a button on the React page. The Axios client automatically takes the user's saved JWT login token and attaches it to the request header (`Authorization: Bearer <token>`).
-2. **Security Check (Spring Security):** The backend receives the request. `JwtAuthenticationFilter` checks if the token is valid, has not expired, and has not been tampered with.
+2. **Security Check (Spring Security):** The backend receives the request. `JwtAuthenticationFilter` verifies the token signature, checks `type=access`, confirms the user account and society workspace are both `ACTIVE`, and limits `PENDING_VERIFICATION` onboarding tokens strictly to `/api/v1/auth/me` and `/api/v1/residents/join-request` (plus flat lookup) until KYC approval.
 3. **Tenant Isolation (Multi-Tenancy Guard):** `TenantContextFilter` extracts the user's `society_id` from the secure token and stores it in `TenantContextHolder`.
    > **What is ThreadLocal?**  
    > `ThreadLocal` is a secure memory pocket in Java that keeps variables isolated to the specific thread handling that user's request, guaranteeing that one user's data can never accidentally mix into another user's request.

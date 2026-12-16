@@ -61,10 +61,13 @@ public class JwtTokenProvider {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
+        String scope = "PENDING_VERIFICATION".equalsIgnoreCase(user.getStatus()) ? "ONBOARDING" : "FULL";
+
         JwtBuilder builder = Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .subject(user.getId().toString())
                 .claim("type", "access")
+                .claim("scope", scope)
                 .claim("email", user.getEmail())
                 .claim("fullName", user.getFullName())
                 .claim("role", user.getRole().name())

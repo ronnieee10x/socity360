@@ -280,13 +280,18 @@ public class Society360IntegrationTest {
         String pendingToken = regData.path("accessToken").asText();
         String refreshToken = regData.path("refreshToken").asText();
 
-        // Operational APIs MUST be blocked (403) before Society Admin verifies KYC
+        // Operational APIs and refresh-token MUST be blocked (403) before Society Admin verifies KYC
         mockMvc.perform(get("/api/v1/facilities")
                         .header("Authorization", "Bearer " + pendingToken))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/notices")
                         .header("Authorization", "Bearer " + pendingToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/auth/refresh-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", refreshToken))))
                 .andExpect(status().isForbidden());
 
         // Onboarding & auth/me endpoints MUST be permitted for KYC completion
@@ -338,6 +343,73 @@ public class Society360IntegrationTest {
                         .header("Authorization", "Bearer " + activeToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.flatNumber").value("K-101"));
+    }
+
+    @Test
+    void registerRequiresActiveExistingSocietyAndSuspendedUserCannotRefresh() throws Exception {
+        // Missing societyId -> 400
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "No Society User",
+                                "email", "nosoc@test.com",
+                                "phone", "+91 9812345000",
+                                "password", "Resident@123"
+                        ))))
+                .andExpect(status().isBadRequest());
+
+        // Nonexistent societyId -> 404
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Unknown Society User",
+                                "email", "unknownsoc@test.com",
+                                "phone", "+91 9812345001",
+                                "password", "Resident@123",
+                                "societyId", UUID.randomUUID()
+                        ))))
+                .andExpect(status().isNotFound());
+
+        // Create active society, suspend it, verify registration fails -> 400
+        UUID socId = applyAndApproveSociety("REGCHK", "admin-regchk@test.com", "AdminPass@123");
+        SessionTokens admin = login("admin-regchk@test.com", "AdminPass@123");
+        UUID guardId = createStaff(admin.accessToken(), "Guard Check", "guard-regchk@test.com", "Guard@123", "SECURITY_GUARD");
+        SessionTokens guard = login("guard-regchk@test.com", "Guard@123");
+
+        // Suspend guard -> existing JWT rejected (403) and refresh-token rejected (403)
+        mockMvc.perform(patch("/api/v1/users/" + guardId + "/status")
+                        .header("Authorization", "Bearer " + admin.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "SUSPENDED"))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/visitors/active")
+                        .header("Authorization", "Bearer " + guard.accessToken()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/auth/refresh-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", guard.refreshToken()))))
+                .andExpect(status().isForbidden());
+
+        // Suspend society -> new registration MUST fail (400)
+        SessionTokens superAdmin = superAdminLogin();
+        mockMvc.perform(patch("/api/v1/super-admin/societies/" + socId + "/status")
+                        .header("Authorization", "Bearer " + superAdmin.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "SUSPENDED", "reason", "Audit"))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Suspended Soc Resident",
+                                "email", "suspreg@test.com",
+                                "phone", "+91 9812345002",
+                                "password", "Resident@123",
+                                "societyId", socId
+                        ))))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

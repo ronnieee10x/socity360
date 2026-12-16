@@ -25,14 +25,22 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Authenticates Bearer access tokens and enforces user/society lifecycle status.
+ *
+ * <p>Limited Token Policy for {@code PENDING_VERIFICATION} Residents:
+ * Newly self-registered residents receive a short-scoped onboarding token (claim {@code scope=ONBOARDING})
+ * permitted solely on {@code /api/v1/residents/join-request}, {@code /api/v1/residents/onboarding-flats},
+ * {@code /api/v1/residents/my-occupancy}, {@code /api/v1/auth/me}, {@code /api/v1/auth/logout},
+ * {@code /api/v1/societies/public-list}, and {@code /api/v1/health}. All operational endpoints return
+ * HTTP 403 until a Society Admin approves KYC and transitions the account to {@code ACTIVE}.
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final List<String> PENDING_RESIDENT_ALLOWED_PATHS = List.of(
             "/api/v1/auth/me",
             "/api/v1/auth/logout",
-            "/api/v1/auth/refresh-token",
-            "/api/v1/auth/change-password",
             "/api/v1/residents/join-request",
             "/api/v1/residents/my-occupancy",
             "/api/v1/residents/onboarding-flats",
@@ -80,26 +88,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     return;
                 }
 
-                // 1. Block suspended or deactivated users immediately
-                if ("SUSPENDED".equalsIgnoreCase(user.getStatus()) || "DEACTIVATED".equalsIgnoreCase(user.getStatus())) {
-                    writeForbidden(response, "Account is " + user.getStatus().toLowerCase() + ". Access denied.");
-                    return;
-                }
-
-                // 2. Block users belonging to suspended/inactive societies (except Super Admin)
+                // 1. Block users belonging to suspended/inactive/missing societies (except Super Admin)
                 if (user.getSocietyId() != null && user.getRole() != Role.PLATFORM_SUPER_ADMIN) {
                     Society society = societyRepository.findById(user.getSocietyId()).orElse(null);
-                    if (society != null && !"ACTIVE".equalsIgnoreCase(society.getStatus())) {
-                        writeForbidden(response, "Access denied: Your residential society workspace is currently suspended.");
+                    if (society == null || !"ACTIVE".equalsIgnoreCase(society.getStatus())) {
+                        SecurityContextHolder.clearContext();
+                        writeForbidden(response, "Access denied: Your residential society workspace is currently suspended or inactive.");
                         return;
                     }
                 }
 
-                // 3. Restrict unverified residents strictly to onboarding & auth endpoints
-                if ("PENDING_VERIFICATION".equalsIgnoreCase(user.getStatus()) &&
-                        !isAllowedForPendingResident(request.getRequestURI())) {
-                    writeForbidden(response, "Verification Required: Your resident KYC must be approved by a Society Admin before accessing society services.");
-                    return;
+                // 2. Enforce ACTIVE account status (PENDING_VERIFICATION only receives strictly scoped onboarding access)
+                if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+                    if ("PENDING_VERIFICATION".equalsIgnoreCase(user.getStatus())) {
+                        if (!isAllowedForPendingResident(request.getRequestURI())) {
+                            SecurityContextHolder.clearContext();
+                            writeForbidden(response, "Verification Required: Your resident KYC must be approved by a Society Admin before accessing society services.");
+                            return;
+                        }
+                    } else {
+                        SecurityContextHolder.clearContext();
+                        writeForbidden(response, "Account is not active (" + user.getStatus().toLowerCase() + "). Access denied.");
+                        return;
+                    }
                 }
 
                 CustomUserPrincipal principal = new CustomUserPrincipal(user);
