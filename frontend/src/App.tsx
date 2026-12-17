@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { LandingPage } from './pages/public/LandingPage';
 import { SocietyRegistrationPage } from './pages/public/SocietyRegistrationPage';
 import { ProtectedRoute } from './routes/ProtectedRoute';
@@ -14,18 +17,25 @@ import { Sidebar } from './components/common/Sidebar';
 import { SuperAdminDashboard } from './pages/superadmin/SuperAdminDashboard';
 import { SocietyApplicationsPage } from './pages/superadmin/SocietyApplicationsPage';
 import { SocietiesListPage } from './pages/superadmin/SocietiesListPage';
+import { PlatformUsersPage } from './pages/superadmin/PlatformUsersPage';
 import { AuditLogsPage } from './pages/superadmin/AuditLogsPage';
 
 // Society Admin Pages
 import { SocietyAdminDashboard } from './pages/admin/SocietyAdminDashboard';
 import { PropertyManagementPage } from './pages/admin/PropertyManagementPage';
 import { ResidentVerificationQueuePage } from './pages/admin/ResidentVerificationQueuePage';
+import { StaffAndRolesPage } from './pages/admin/StaffAndRolesPage';
+import { AdminVisitorsPage } from './pages/admin/AdminVisitorsPage';
 import { AdminComplaintsPage } from './pages/admin/AdminComplaintsPage';
 import { AdminFinancePage } from './pages/admin/AdminFinancePage';
 import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage';
+import { SocietySettingsPage } from './pages/admin/SocietySettingsPage';
 
-// Guard, Resident & Staff Pages
+// Committee, Guard, Resident & Staff Pages
+import { CommitteeDashboard } from './pages/committee/CommitteeDashboard';
 import { SecurityGuardGatePage } from './pages/guard/SecurityGuardGatePage';
+import { OwnerDashboard } from './pages/resident/OwnerDashboard';
+import { TenantDashboard } from './pages/resident/TenantDashboard';
 import { ResidentVisitorsPage } from './pages/resident/ResidentVisitorsPage';
 import { ResidentComplaintsPage } from './pages/resident/ResidentComplaintsPage';
 import { ResidentInvoicesPage } from './pages/resident/ResidentInvoicesPage';
@@ -43,33 +53,40 @@ const queryClient = new QueryClient({
 });
 
 // Layout Shell wrapper for authenticated role workspaces
-const AuthenticatedShell: React.FC<{ children: React.ReactNode; title?: string }> = ({ children, title }) => (
-  <div className="min-h-screen flex flex-col bg-slate-50">
-    <Navbar />
-    <div className="flex flex-1">
-      <Sidebar />
-      <main className="flex-1 p-6 md:p-8 overflow-y-auto">
-        <div className="max-w-7xl mx-auto">
-          {title && <h1 className="text-2xl font-bold text-slate-900 tracking-tight mb-6">{title}</h1>}
-          {children}
-        </div>
-      </main>
+const AuthenticatedShell: React.FC<{ children: React.ReactNode; title?: string }> = ({ children, title }) => {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50">
+      <Navbar onMenuToggle={() => setSidebarOpen((prev) => !prev)} />
+      <div className="flex flex-1 relative">
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto w-full">
+          <div className="max-w-7xl mx-auto">
+            {title && <h1 className="text-2xl font-bold text-slate-900 tracking-tight mb-6">{title}</h1>}
+            {children}
+          </div>
+        </main>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <Router>
-          <Routes>
-            {/* Public Routes */}
-            <Route path="/" element={<Navigate to="/landing" replace />} />
-            <Route path="/landing" element={<LandingPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/register-society" element={<SocietyRegistrationPage />} />
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AuthProvider>
+            <Router>
+              <Routes>
+                {/* Public Routes */}
+                <Route path="/" element={<Navigate to="/landing" replace />} />
+                <Route path="/landing" element={<LandingPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/register-society" element={<SocietyRegistrationPage />} />
 
             {/* Platform Super Admin Routes */}
             <Route
@@ -98,6 +115,16 @@ function App() {
                 <ProtectedRoute allowedRoles={['PLATFORM_SUPER_ADMIN']}>
                   <AuthenticatedShell>
                     <SocietiesListPage />
+                  </AuthenticatedShell>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/super-admin/users"
+              element={
+                <ProtectedRoute allowedRoles={['PLATFORM_SUPER_ADMIN']}>
+                  <AuthenticatedShell>
+                    <PlatformUsersPage />
                   </AuthenticatedShell>
                 </ProtectedRoute>
               }
@@ -140,6 +167,26 @@ function App() {
                 <ProtectedRoute allowedRoles={['SOCIETY_ADMIN', 'COMMITTEE_MEMBER']}>
                   <AuthenticatedShell>
                     <ResidentVerificationQueuePage />
+                  </AuthenticatedShell>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users"
+              element={
+                <ProtectedRoute allowedRoles={['SOCIETY_ADMIN']}>
+                  <AuthenticatedShell>
+                    <StaffAndRolesPage />
+                  </AuthenticatedShell>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/visitors"
+              element={
+                <ProtectedRoute allowedRoles={['SOCIETY_ADMIN', 'COMMITTEE_MEMBER']}>
+                  <AuthenticatedShell>
+                    <AdminVisitorsPage />
                   </AuthenticatedShell>
                 </ProtectedRoute>
               }
@@ -194,16 +241,24 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/admin/settings"
+              element={
+                <ProtectedRoute allowedRoles={['SOCIETY_ADMIN']}>
+                  <AuthenticatedShell>
+                    <SocietySettingsPage />
+                  </AuthenticatedShell>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Committee Member Routes */}
             <Route
               path="/committee/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['COMMITTEE_MEMBER']}>
-                  <AuthenticatedShell title="Committee Member Oversight">
-                    <div className="p-6 bg-white rounded-xl border border-slate-200 shadow-sm">
-                      <p className="text-slate-600">Committee Member Workspace Initialized.</p>
-                    </div>
+                  <AuthenticatedShell>
+                    <CommitteeDashboard />
                   </AuthenticatedShell>
                 </ProtectedRoute>
               }
@@ -264,10 +319,8 @@ function App() {
               path="/resident/owner/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['FLAT_OWNER']}>
-                  <AuthenticatedShell title="Flat Owner Resident Portal">
-                    <div className="p-6 bg-white rounded-xl border border-slate-200 shadow-sm">
-                      <p className="text-slate-600">Flat Owner Portal Initialized.</p>
-                    </div>
+                  <AuthenticatedShell>
+                    <OwnerDashboard />
                   </AuthenticatedShell>
                 </ProtectedRoute>
               }
@@ -327,10 +380,8 @@ function App() {
               path="/resident/tenant/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['TENANT']}>
-                  <AuthenticatedShell title="Resident Tenant Portal">
-                    <div className="p-6 bg-white rounded-xl border border-slate-200 shadow-sm">
-                      <p className="text-slate-600">Tenant Resident Portal Initialized.</p>
-                    </div>
+                  <AuthenticatedShell>
+                    <TenantDashboard />
                   </AuthenticatedShell>
                 </ProtectedRoute>
               }
@@ -382,7 +433,27 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={['SECURITY_GUARD']}>
                   <AuthenticatedShell>
-                    <SecurityGuardGatePage />
+                    <SecurityGuardGatePage defaultTab="verify" />
+                  </AuthenticatedShell>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/guard/active"
+              element={
+                <ProtectedRoute allowedRoles={['SECURITY_GUARD']}>
+                  <AuthenticatedShell>
+                    <SecurityGuardGatePage defaultTab="active" />
+                  </AuthenticatedShell>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/guard/history"
+              element={
+                <ProtectedRoute allowedRoles={['SECURITY_GUARD']}>
+                  <AuthenticatedShell>
+                    <SecurityGuardGatePage defaultTab="history" />
                   </AuthenticatedShell>
                 </ProtectedRoute>
               }
@@ -394,7 +465,17 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={['MAINTENANCE_STAFF']}>
                   <AuthenticatedShell>
-                    <StaffTasksPage />
+                    <StaffTasksPage defaultFilter="active" />
+                  </AuthenticatedShell>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/staff/history"
+              element={
+                <ProtectedRoute allowedRoles={['MAINTENANCE_STAFF']}>
+                  <AuthenticatedShell>
+                    <StaffTasksPage defaultFilter="history" />
                   </AuthenticatedShell>
                 </ProtectedRoute>
               }
@@ -405,7 +486,9 @@ function App() {
           </Routes>
         </Router>
       </AuthProvider>
-    </QueryClientProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 

@@ -976,14 +976,25 @@ public class Society360IntegrationTest {
                         ))))
                 .andExpect(status().isOk());
 
-        // Old password fails; new password succeeds
+        // Old password fails with 401; new password succeeds
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "email", "owner-e2e@test.com",
                                 "password", "OldPass@123"
                         ))))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
+
+        // Unknown email also fails cleanly with 401 JSON
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "nonexistent-user@test.com",
+                                "password", "AnyPassword@123"
+                        ))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
 
         login("owner-e2e@test.com", "NewSecure@789");
     }
@@ -992,16 +1003,18 @@ public class Society360IntegrationTest {
     void tokenTypingRejectsRefreshTokenAsBearerAndAccessTokenAtRefreshEndpoint() throws Exception {
         SessionTokens superAdmin = superAdminLogin();
 
-        // Using a refresh token in Authorization Bearer header MUST be rejected with 401
+        // Using a refresh token in Authorization Bearer header MUST be rejected with 401 JSON
         mockMvc.perform(get("/api/v1/super-admin/societies")
                         .header("Authorization", "Bearer " + superAdmin.refreshToken()))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
 
-        // Submitting an access token to /auth/refresh-token MUST be rejected
+        // Submitting an access token to /auth/refresh-token MUST be rejected with 401
         mockMvc.perform(post("/api/v1/auth/refresh-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("refreshToken", superAdmin.accessToken()))))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
     }
 
     @Test

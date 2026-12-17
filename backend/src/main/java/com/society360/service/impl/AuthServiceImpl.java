@@ -11,6 +11,7 @@ import com.society360.dto.response.AuthResponse;
 import com.society360.dto.response.UserDto;
 import com.society360.exception.BadRequestException;
 import com.society360.exception.DuplicateResourceException;
+import com.society360.exception.InvalidCredentialsException;
 import com.society360.exception.ResourceNotFoundException;
 import com.society360.repository.AuditLogRepository;
 import com.society360.repository.PasswordResetTokenRepository;
@@ -76,14 +77,15 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public AuthResponse login(LoginRequest request) {
         UserAccount user = userRepository.findByEmail(request.getEmail().toLowerCase().trim())
-                .orElseThrow(() -> new BadRequestException("Invalid email or password"));
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new BadRequestException("Invalid email or password");
+            throw new InvalidCredentialsException("Invalid email or password");
         }
 
         if ("DEACTIVATED".equalsIgnoreCase(user.getStatus()) || "SUSPENDED".equalsIgnoreCase(user.getStatus())) {
-            throw new AccessDeniedException("Account has been " + user.getStatus().toLowerCase() + ". Please contact your administrator.");
+            throw new AccessDeniedException(
+                    "Account has been " + user.getStatus().toLowerCase() + ". Please contact your administrator.");
         }
 
         // Check if society is suspended
@@ -93,7 +95,8 @@ public class AuthServiceImpl implements AuthService {
             Society society = societyRepository.findById(user.getSocietyId()).orElse(null);
             if (society != null) {
                 if (!"ACTIVE".equalsIgnoreCase(society.getStatus()) && user.getRole() != Role.PLATFORM_SUPER_ADMIN) {
-                    throw new AccessDeniedException("Access denied: Your residential society has been suspended by the platform administrator.");
+                    throw new AccessDeniedException(
+                            "Access denied: Your residential society has been suspended by the platform administrator.");
                 }
                 societyName = society.getName();
                 societyCode = society.getCode();
@@ -103,7 +106,8 @@ public class AuthServiceImpl implements AuthService {
         String accessToken = tokenProvider.generateAccessToken(user);
         String refreshTokenStr = tokenProvider.generateRefreshToken(user);
 
-        RefreshToken refreshToken = new RefreshToken(user.getId(), refreshTokenStr, Instant.now().plus(7, ChronoUnit.DAYS));
+        RefreshToken refreshToken = new RefreshToken(user.getId(), refreshTokenStr,
+                Instant.now().plus(7, ChronoUnit.DAYS));
         refreshTokenRepository.save(refreshToken);
 
         UserDto userDto = new UserDto(user, societyName, societyCode);
@@ -143,7 +147,8 @@ public class AuthServiceImpl implements AuthService {
         String accessToken = tokenProvider.generateAccessToken(user);
         String refreshTokenStr = tokenProvider.generateRefreshToken(user);
 
-        RefreshToken refreshToken = new RefreshToken(user.getId(), refreshTokenStr, Instant.now().plus(7, ChronoUnit.DAYS));
+        RefreshToken refreshToken = new RefreshToken(user.getId(), refreshTokenStr,
+                Instant.now().plus(7, ChronoUnit.DAYS));
         refreshTokenRepository.save(refreshToken);
 
         UserDto userDto = new UserDto(user, societyName, societyCode);
@@ -155,14 +160,14 @@ public class AuthServiceImpl implements AuthService {
         String rawRefreshToken = request.getRefreshToken();
         if (!tokenProvider.validateToken(rawRefreshToken)
                 || !"refresh".equals(tokenProvider.getTokenType(rawRefreshToken))) {
-            throw new BadRequestException("Invalid token type: refresh token required");
+            throw new InvalidCredentialsException("Invalid token type: refresh token required");
         }
 
         RefreshToken refreshToken = refreshTokenRepository.findByToken(rawRefreshToken)
-                .orElseThrow(() -> new BadRequestException("Invalid refresh token"));
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid refresh token"));
 
         if (refreshToken.isRevoked() || refreshToken.getExpiresAt().isBefore(Instant.now())) {
-            throw new BadRequestException("Refresh token has expired or been revoked");
+            throw new InvalidCredentialsException("Refresh token has expired or been revoked");
         }
 
         UserAccount user = userRepository.findById(refreshToken.getUserId())
@@ -176,7 +181,8 @@ public class AuthServiceImpl implements AuthService {
         String societyCode = null;
         if (user.getSocietyId() != null) {
             Society s = societyRepository.findById(user.getSocietyId()).orElse(null);
-            if ((s == null || !"ACTIVE".equalsIgnoreCase(s.getStatus())) && user.getRole() != Role.PLATFORM_SUPER_ADMIN) {
+            if ((s == null || !"ACTIVE".equalsIgnoreCase(s.getStatus()))
+                    && user.getRole() != Role.PLATFORM_SUPER_ADMIN) {
                 throw new AccessDeniedException("Society workspace is currently suspended or inactive");
             }
             if (s != null) {
@@ -227,7 +233,8 @@ public class AuthServiceImpl implements AuthService {
     public Map<String, String> forgotPassword(ForgotPasswordRequest request) {
         String email = request.getEmail().toLowerCase().trim();
         Map<String, String> result = new LinkedHashMap<>();
-        result.put("message", "If an account exists for " + email + ", password reset instructions have been generated.");
+        result.put("message",
+                "If an account exists for " + email + ", password reset instructions have been generated.");
 
         userRepository.findByEmail(email).ifPresent(user -> {
             passwordResetTokenRepository.deleteAllByUserId(user.getId());
@@ -239,8 +246,7 @@ public class AuthServiceImpl implements AuthService {
             PasswordResetToken resetToken = new PasswordResetToken(
                     user.getId(),
                     tokenStr,
-                    Instant.now().plus(30, ChronoUnit.MINUTES)
-            );
+                    Instant.now().plus(30, ChronoUnit.MINUTES));
             passwordResetTokenRepository.save(resetToken);
 
             auditLogRepository.save(new AuditLog(
@@ -250,8 +256,7 @@ public class AuthServiceImpl implements AuthService {
                     "REQUEST_PASSWORD_RESET",
                     "UserAccount",
                     user.getId().toString(),
-                    "Generated single-use password reset token"
-            ));
+                    "Generated single-use password reset token"));
 
             log.info("Password reset token generated for {} (expires in 30 mins)", user.getEmail());
             if (environment.acceptsProfiles(Profiles.of("dev"))) {
@@ -288,8 +293,7 @@ public class AuthServiceImpl implements AuthService {
                 "RESET_PASSWORD",
                 "UserAccount",
                 user.getId().toString(),
-                "Password successfully reset via recovery token"
-        ));
+                "Password successfully reset via recovery token"));
     }
 
     @Override
@@ -322,7 +326,6 @@ public class AuthServiceImpl implements AuthService {
                 "CHANGE_PASSWORD",
                 "UserAccount",
                 user.getId().toString(),
-                "User changed password from profile settings"
-        ));
+                "User changed password from profile settings"));
     }
 }

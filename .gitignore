@@ -52,6 +52,7 @@ uploads/
 **/uploads/
 temp/
 tmp/
+society360-live-demo.mp4
 
 # Mobile (React Native / Expo)
 mobile/node_modules/

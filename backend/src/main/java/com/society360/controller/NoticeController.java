@@ -17,7 +17,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/notices")
-@Tag(name = "Notice & Circular Board", description = "Endpoints for broadcasting general notices, emergency alerts, and meeting agendas")
+@Tag(name = "Notice & Circular Board", description = "Endpoints for broadcasting general notices, emergency alerts, and tracking reads")
 public class NoticeController {
 
     private final NoticeService noticeService;
@@ -42,6 +42,14 @@ public class NoticeController {
         NoticeResponseDto notice = noticeService.publishNotice(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Notice published successfully", notice));
+    }
+
+    @PostMapping("/{id}/read")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Mark a society notice as read by current user")
+    public ResponseEntity<ApiResponse<NoticeResponseDto>> markAsRead(@PathVariable UUID id) {
+        NoticeResponseDto notice = noticeService.markAsRead(id);
+        return ResponseEntity.ok(ApiResponse.success("Notice marked as read", notice));
     }
 
     @DeleteMapping("/{id}")

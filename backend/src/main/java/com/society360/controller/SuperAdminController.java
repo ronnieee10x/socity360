@@ -6,8 +6,10 @@ import com.society360.domain.society.SocietyApplication;
 import com.society360.dto.request.ApproveApplicationRequest;
 import com.society360.dto.request.RejectApplicationRequest;
 import com.society360.dto.request.SocietyStatusUpdateRequest;
+import com.society360.dto.request.UpdateUserStatusRequest;
 import com.society360.dto.response.ApiResponse;
 import com.society360.dto.response.SuperAdminStatsDto;
+import com.society360.dto.response.UserDto;
 import com.society360.service.SuperAdminService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -71,6 +73,15 @@ public class SuperAdminController {
         return ResponseEntity.ok(ApiResponse.success("Society application rejected", app));
     }
 
+    @PostMapping("/applications/{id}/request-info")
+    @Operation(summary = "Request additional documentation or clarification on a society application")
+    public ResponseEntity<ApiResponse<SocietyApplication>> requestAdditionalInfo(
+            @PathVariable UUID id,
+            @Valid @RequestBody RejectApplicationRequest request) {
+        SocietyApplication app = superAdminService.requestAdditionalInfo(id, request);
+        return ResponseEntity.ok(ApiResponse.success("Additional information requested from applicant", app));
+    }
+
     @GetMapping("/societies")
     @Operation(summary = "List all registered societies on the platform")
     public ResponseEntity<ApiResponse<List<Society>>> getAllSocieties() {
@@ -92,5 +103,20 @@ public class SuperAdminController {
     public ResponseEntity<ApiResponse<List<AuditLog>>> getAuditLogs() {
         List<AuditLog> logs = superAdminService.getAuditLogs();
         return ResponseEntity.ok(ApiResponse.success(logs));
+    }
+
+    @GetMapping("/users")
+    @Operation(summary = "List all user accounts across the platform")
+    public ResponseEntity<ApiResponse<List<UserDto>>> getAllPlatformUsers() {
+        return ResponseEntity.ok(ApiResponse.success(superAdminService.getAllPlatformUsers()));
+    }
+
+    @PatchMapping("/users/{id}/status")
+    @Operation(summary = "Suspend, deactivate, or reactivate any platform user account")
+    public ResponseEntity<ApiResponse<UserDto>> updatePlatformUserStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateUserStatusRequest request) {
+        UserDto updated = superAdminService.updatePlatformUserStatus(id, request);
+        return ResponseEntity.ok(ApiResponse.success("Platform user status updated to " + updated.getStatus(), updated));
     }
 }

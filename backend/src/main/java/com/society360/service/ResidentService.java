@@ -2,6 +2,7 @@ package com.society360.service;
 
 import com.society360.dto.request.ResidentJoinRequest;
 import com.society360.dto.request.VerifyResidentRequest;
+import com.society360.dto.response.FlatResponseDto;
 import com.society360.dto.response.OccupancyResponseDto;
 
 import java.util.List;
@@ -13,4 +14,5 @@ public interface ResidentService {
     OccupancyResponseDto verifyResident(UUID occupancyId, VerifyResidentRequest request);
     List<OccupancyResponseDto> getResidentDirectory();
     OccupancyResponseDto getMyOccupancy();
+    List<FlatResponseDto> getOnboardingFlats(UUID societyId);
 }

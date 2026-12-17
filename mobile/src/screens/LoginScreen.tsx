@@ -12,7 +12,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 
 export const LoginScreen: React.FC = () => {
-  const { login, demoLogin } = useAuth();
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -27,17 +27,6 @@ export const LoginScreen: React.FC = () => {
       await login(email, password);
     } catch (err: any) {
       Alert.alert('Login Failed', err.response?.data?.message || 'Invalid credentials');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDemoPress = async (demoEmail: string) => {
-    try {
-      setLoading(true);
-      await demoLogin(demoEmail);
-    } catch (err: any) {
-      Alert.alert('Demo Login Failed', err.response?.data?.message || 'Server unreachable');
     } finally {
       setLoading(false);
     }
@@ -80,41 +69,6 @@ export const LoginScreen: React.FC = () => {
           ) : (
             <Text style={styles.loginBtnText}>Sign In</Text>
           )}
-        </TouchableOpacity>
-      </View>
-
-      <Text style={styles.demoHeading}>1-Tap Viva Demo Accounts (Greenfield)</Text>
-      <View style={styles.demoGrid}>
-        <TouchableOpacity
-          style={styles.demoCard}
-          onPress={() => handleDemoPress('owner@greenfield.com')}
-        >
-          <Text style={styles.demoRole}>Flat Owner</Text>
-          <Text style={styles.demoEmail}>owner@greenfield.com</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.demoCard}
-          onPress={() => handleDemoPress('tenant@greenfield.com')}
-        >
-          <Text style={styles.demoRole}>Tenant Resident</Text>
-          <Text style={styles.demoEmail}>tenant@greenfield.com</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.demoCard}
-          onPress={() => handleDemoPress('guard@greenfield.com')}
-        >
-          <Text style={styles.demoRole}>Security Guard</Text>
-          <Text style={styles.demoEmail}>guard@greenfield.com</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.demoCard}
-          onPress={() => handleDemoPress('staff@greenfield.com')}
-        >
-          <Text style={styles.demoRole}>Maintenance Tech</Text>
-          <Text style={styles.demoEmail}>staff@greenfield.com</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>

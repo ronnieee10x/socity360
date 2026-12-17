@@ -8,7 +8,9 @@ import com.society360.domain.society.SocietyApplication;
 import com.society360.dto.request.ApproveApplicationRequest;
 import com.society360.dto.request.RejectApplicationRequest;
 import com.society360.dto.request.SocietyStatusUpdateRequest;
+import com.society360.dto.request.UpdateUserStatusRequest;
 import com.society360.dto.response.SuperAdminStatsDto;
+import com.society360.dto.response.UserDto;
 import com.society360.exception.BadRequestException;
 import com.society360.exception.ResourceNotFoundException;
 import com.society360.repository.AuditLogRepository;
@@ -25,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -250,5 +254,76 @@ public class SuperAdminServiceImpl implements SuperAdminService {
     @Transactional(readOnly = true)
     public List<AuditLog> getAuditLogs() {
         return auditLogRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Override
+    public SocietyApplication requestAdditionalInfo(UUID id, RejectApplicationRequest request) {
+        SocietyApplication app = getApplicationById(id);
+        if ("APPROVED".equalsIgnoreCase(app.getStatus())) {
+            throw new BadRequestException("Cannot request info on an already approved application");
+        }
+
+        UUID adminId = getCurrentAdminId();
+        String adminEmail = getCurrentAdminEmail();
+
+        app.setStatus("ADDITIONAL_INFORMATION_REQUIRED");
+        app.setRejectionReason(request.getReason());
+        app.setReviewedBy(adminId);
+        app.setReviewedAt(Instant.now());
+        app = applicationRepository.save(app);
+
+        auditLogRepository.save(new AuditLog(
+                null,
+                adminId,
+                adminEmail,
+                "REQUEST_SOCIETY_INFO",
+                "SocietyApplication",
+                app.getId().toString(),
+                "Requested additional information for " + app.getRegistrationNumber() + ". Note: " + request.getReason()
+        ));
+
+        return app;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserDto> getAllPlatformUsers() {
+        Map<UUID, Society> societyMap = societyRepository.findAll().stream()
+                .collect(Collectors.toMap(Society::getId, s -> s));
+
+        return userRepository.findAll().stream()
+                .map(u -> {
+                    Society s = u.getSocietyId() != null ? societyMap.get(u.getSocietyId()) : null;
+                    return new UserDto(u, s != null ? s.getName() : null, s != null ? s.getCode() : null);
+                })
+                .toList();
+    }
+
+    @Override
+    public UserDto updatePlatformUserStatus(UUID userId, UpdateUserStatusRequest request) {
+        UUID actorId = getCurrentAdminId();
+        UserAccount target = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (actorId != null && actorId.equals(target.getId())) {
+            throw new BadRequestException("Platform Super Admin cannot suspend their own active account");
+        }
+
+        String oldStatus = target.getStatus();
+        target.setStatus(request.getStatus().toUpperCase().trim());
+        target = userRepository.save(target);
+
+        auditLogRepository.save(new AuditLog(
+                target.getSocietyId(),
+                actorId,
+                getCurrentAdminEmail(),
+                "SUPERADMIN_UPDATE_USER_STATUS",
+                "UserAccount",
+                target.getId().toString(),
+                "Platform status update for " + target.getEmail() + " from " + oldStatus + " to " + target.getStatus()
+        ));
+
+        Society s = target.getSocietyId() != null ? societyRepository.findById(target.getSocietyId()).orElse(null) : null;
+        return new UserDto(target, s != null ? s.getName() : null, s != null ? s.getCode() : null);
     }
 }

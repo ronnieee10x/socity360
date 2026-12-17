@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, UserRole } from '../types';
 import api from '../services/api';
 
@@ -10,6 +10,7 @@ interface AuthContextType {
   login: (token: string, refreshToken: string, user: User) => void;
   logout: () => void;
   updateUser: (user: User) => void;
+  refreshSession: () => Promise<User | null>;
   hasRole: (roles: UserRole | UserRole[]) => boolean;
 }
 
@@ -61,6 +62,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('society360_user', JSON.stringify(updatedUser));
   };
 
+  const refreshSession = useCallback(async (): Promise<User | null> => {
+    const storedRefreshToken = localStorage.getItem('society360_refresh_token');
+    try {
+      if (storedRefreshToken) {
+        const res = await api.post('/auth/refresh-token', { refreshToken: storedRefreshToken });
+        if (res.data?.success && res.data?.data) {
+          const { accessToken, refreshToken: newRefresh, user: freshUser } = res.data.data;
+          login(accessToken, newRefresh, freshUser);
+          return freshUser;
+        }
+      }
+      const meRes = await api.get('/auth/me');
+      if (meRes.data?.success && meRes.data?.data) {
+        updateUser(meRes.data.data);
+        return meRes.data.data;
+      }
+    } catch {
+      // Ignore if session expired
+    }
+    return null;
+  }, []);
+
   const hasRole = (roles: UserRole | UserRole[]): boolean => {
     if (!user) return false;
     const roleList = Array.isArray(roles) ? roles : [roles];
@@ -77,6 +100,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         logout,
         updateUser,
+        refreshSession,
         hasRole,
       }}
     >

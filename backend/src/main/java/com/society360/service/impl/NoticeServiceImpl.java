@@ -2,10 +2,12 @@ package com.society360.service.impl;
 
 import com.society360.domain.auth.UserAccount;
 import com.society360.domain.notice.Notice;
+import com.society360.domain.notice.NoticeRead;
 import com.society360.dto.request.CreateNoticeRequest;
 import com.society360.dto.response.NoticeResponseDto;
 import com.society360.exception.BadRequestException;
 import com.society360.exception.ResourceNotFoundException;
+import com.society360.repository.NoticeReadRepository;
 import com.society360.repository.NoticeRepository;
 import com.society360.repository.UserAccountRepository;
 import com.society360.security.CustomUserPrincipal;
@@ -29,10 +31,15 @@ public class NoticeServiceImpl implements NoticeService {
     private static final Logger log = LoggerFactory.getLogger(NoticeServiceImpl.class);
 
     private final NoticeRepository noticeRepository;
+    private final NoticeReadRepository noticeReadRepository;
     private final UserAccountRepository userRepository;
 
-    public NoticeServiceImpl(NoticeRepository noticeRepository, UserAccountRepository userRepository) {
+    public NoticeServiceImpl(
+            NoticeRepository noticeRepository,
+            NoticeReadRepository noticeReadRepository,
+            UserAccountRepository userRepository) {
         this.noticeRepository = noticeRepository;
+        this.noticeReadRepository = noticeReadRepository;
         this.userRepository = userRepository;
     }
 
@@ -71,17 +78,34 @@ public class NoticeServiceImpl implements NoticeService {
         Notice saved = noticeRepository.save(notice);
         log.info("Notice published: '{}' (type={}) in society={}", saved.getTitle(), saved.getNoticeType(), societyId);
 
-        return toDto(saved);
+        return toDto(saved, publisher.getId());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<NoticeResponseDto> getActiveNotices() {
         UUID societyId = requireTenantId();
+        UUID currentUserId = getCurrentUser().getId();
         return noticeRepository.findBySocietyIdOrderByCreatedAtDesc(societyId)
                 .stream()
-                .map(this::toDto)
+                .map(n -> toDto(n, currentUserId))
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public NoticeResponseDto markAsRead(UUID noticeId) {
+        UUID societyId = requireTenantId();
+        UUID currentUserId = getCurrentUser().getId();
+
+        Notice notice = noticeRepository.findById(noticeId)
+                .filter(n -> n.getSocietyId().equals(societyId))
+                .orElseThrow(() -> new ResourceNotFoundException("Notice not found in your society"));
+
+        if (!noticeReadRepository.existsByNoticeIdAndUserId(noticeId, currentUserId)) {
+            noticeReadRepository.save(new NoticeRead(noticeId, currentUserId));
+        }
+
+        return toDto(notice, currentUserId);
     }
 
     @Override
@@ -91,11 +115,12 @@ public class NoticeServiceImpl implements NoticeService {
                 .filter(n -> n.getSocietyId().equals(societyId))
                 .orElseThrow(() -> new ResourceNotFoundException("Notice not found"));
 
+        noticeReadRepository.deleteAllByNoticeId(noticeId);
         noticeRepository.delete(notice);
         log.info("Notice {} deleted/archived from society {}", noticeId, societyId);
     }
 
-    private NoticeResponseDto toDto(Notice n) {
+    private NoticeResponseDto toDto(Notice n, UUID currentUserId) {
         UserAccount publisher = userRepository.findById(n.getPublishedBy()).orElse(null);
 
         NoticeResponseDto dto = new NoticeResponseDto();
@@ -110,6 +135,8 @@ public class NoticeServiceImpl implements NoticeService {
         dto.setPublishedByRole(publisher != null ? publisher.getRole().name() : "ADMIN");
         dto.setExpiresAt(n.getExpiresAt());
         dto.setCreatedAt(n.getCreatedAt());
+        dto.setReadCount(noticeReadRepository.countByNoticeId(n.getId()));
+        dto.setRead(currentUserId != null && noticeReadRepository.existsByNoticeIdAndUserId(n.getId(), currentUserId));
         return dto;
     }
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
+import { useToast } from '../../context/ToastContext';
 import { ComplaintResponseDto } from '../../types';
 import {
   Wrench,
@@ -13,16 +14,26 @@ import {
   Flame,
   Check,
   X,
-  FileText
+  History
 } from 'lucide-react';
 
-export const StaffTasksPage: React.FC = () => {
+interface StaffTasksPageProps {
+  defaultFilter?: 'active' | 'history';
+}
+
+export const StaffTasksPage: React.FC<StaffTasksPageProps> = ({ defaultFilter = 'active' }) => {
+  const { showToast } = useToast();
   const [tasks, setTasks] = useState<ComplaintResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filterMode, setFilterMode] = useState<'active' | 'history'>(defaultFilter);
   const [selectedTask, setSelectedTask] = useState<ComplaintResponseDto | null>(null);
   const [showResolveModal, setShowResolveModal] = useState(false);
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [updating, setUpdating] = useState(false);
+
+  useEffect(() => {
+    setFilterMode(defaultFilter);
+  }, [defaultFilter]);
 
   const loadTasks = async () => {
     try {
@@ -31,6 +42,7 @@ export const StaffTasksPage: React.FC = () => {
       setTasks(res.data?.data || []);
     } catch (err) {
       console.error('Failed to load assigned work orders', err);
+      showToast('error', 'Failed to load assigned work orders');
     } finally {
       setLoading(false);
     }
@@ -46,9 +58,11 @@ export const StaffTasksPage: React.FC = () => {
         status: 'IN_PROGRESS',
         resolutionNotes: 'Technician arrived onsite and commenced diagnostic/repair work.'
       });
+      showToast('success', 'Work order marked IN PROGRESS.');
       loadTasks();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to start task', err);
+      showToast('error', err.response?.data?.message || 'Failed to start work order');
     }
   };
 
@@ -62,16 +76,22 @@ export const StaffTasksPage: React.FC = () => {
         status: 'RESOLVED',
         resolutionNotes: resolutionNotes || 'Work completed and tested in resident presence.'
       });
+      showToast('success', `Work order ${selectedTask.ticketNumber} marked RESOLVED.`);
       setShowResolveModal(false);
       setSelectedTask(null);
       setResolutionNotes('');
       loadTasks();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to resolve task', err);
+      showToast('error', err.response?.data?.message || 'Failed to resolve work order');
     } finally {
       setUpdating(false);
     }
   };
+
+  const activeTasks = tasks.filter((t) => t.status !== 'RESOLVED' && t.status !== 'CLOSED');
+  const completedTasks = tasks.filter((t) => t.status === 'RESOLVED' || t.status === 'CLOSED');
+  const displayedTasks = filterMode === 'history' ? completedTasks : activeTasks;
 
   const getPriorityBadge = (priority: string) => {
     switch (priority) {
@@ -109,8 +129,30 @@ export const StaffTasksPage: React.FC = () => {
             Your daily maintenance queue. Update progress, coordinate with residents, and log resolution notes.
           </p>
         </div>
-        <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-100 px-4 py-2 rounded-xl text-indigo-900 text-xs font-semibold">
-          <span>Active Queue: {tasks.filter((t) => t.status !== 'RESOLVED' && t.status !== 'CLOSED').length} Jobs</span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setFilterMode('active')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+              filterMode === 'active'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'bg-indigo-50 text-indigo-900 hover:bg-indigo-100'
+            }`}
+          >
+            Active Queue ({activeTasks.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterMode('history')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+              filterMode === 'history'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Completed ({completedTasks.length})</span>
+          </button>
         </div>
       </div>
 
@@ -119,17 +161,21 @@ export const StaffTasksPage: React.FC = () => {
         <div className="flex justify-center items-center py-20">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
         </div>
-      ) : tasks.length === 0 ? (
+      ) : displayedTasks.length === 0 ? (
         <div className="bg-white rounded-2xl p-12 text-center border border-slate-100 shadow-sm">
           <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-slate-800">All Work Orders Completed!</h3>
+          <h3 className="text-base font-semibold text-slate-800">
+            {filterMode === 'history' ? 'No Completed History Yet' : 'All Work Orders Completed!'}
+          </h3>
           <p className="text-sm text-slate-500 max-w-sm mx-auto mt-1">
-            You currently have no pending tasks assigned. Any new maintenance requests will appear here.
+            {filterMode === 'history'
+              ? 'Resolved and closed maintenance jobs assigned to you will appear here.'
+              : 'You currently have no pending tasks assigned. Any new maintenance requests will appear here.'}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {tasks.map((task) => (
+          {displayedTasks.map((task) => (
             <div
               key={task.id}
               className={`bg-white rounded-2xl p-6 border shadow-sm transition-all ${

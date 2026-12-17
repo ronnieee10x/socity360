@@ -3,6 +3,7 @@ package com.society360.controller;
 import com.society360.dto.request.ResidentJoinRequest;
 import com.society360.dto.request.VerifyResidentRequest;
 import com.society360.dto.response.ApiResponse;
+import com.society360.dto.response.FlatResponseDto;
 import com.society360.dto.response.OccupancyResponseDto;
 import com.society360.service.ResidentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,6 +26,14 @@ public class ResidentController {
 
     public ResidentController(ResidentService residentService) {
         this.residentService = residentService;
+    }
+
+    @GetMapping("/onboarding-flats")
+    @Operation(summary = "List flats in an active society for submitting a resident join request")
+    public ResponseEntity<ApiResponse<List<FlatResponseDto>>> getOnboardingFlats(
+            @RequestParam(required = false) UUID societyId) {
+        List<FlatResponseDto> flats = residentService.getOnboardingFlats(societyId);
+        return ResponseEntity.ok(ApiResponse.success(flats));
     }
 
     @PostMapping("/join-request")

@@ -1,9 +1,12 @@
 package com.society360.controller;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.society360.domain.society.Society;
 import com.society360.domain.society.SocietyApplication;
 import com.society360.dto.request.SocietyRegistrationRequest;
 import com.society360.dto.response.ApiResponse;
+import com.society360.exception.BadRequestException;
 import com.society360.exception.ResourceNotFoundException;
 import com.society360.repository.SocietyRepository;
 import com.society360.security.TenantContextHolder;
@@ -27,12 +30,15 @@ public class SocietyController {
 
     private final SocietyOnboardingService onboardingService;
     private final SocietyRepository societyRepository;
+    private final ObjectMapper objectMapper;
 
     public SocietyController(
             SocietyOnboardingService onboardingService,
-            SocietyRepository societyRepository) {
+            SocietyRepository societyRepository,
+            ObjectMapper objectMapper) {
         this.onboardingService = onboardingService;
         this.societyRepository = societyRepository;
+        this.objectMapper = objectMapper;
     }
 
     @PostMapping("/apply")
@@ -85,10 +91,17 @@ public class SocietyController {
     @Operation(summary = "Update society operational settings (Society Admin only)")
     public ResponseEntity<ApiResponse<Society>> updateSettings(@RequestBody Map<String, Object> settings) {
         UUID tenantId = TenantContextHolder.getTenantId();
+        if (tenantId == null) {
+            throw new ResourceNotFoundException("No active society tenant context found");
+        }
         Society society = societyRepository.findById(tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Society not found"));
 
-        society.setSettings(settings.toString());
+        try {
+            society.setSettings(objectMapper.writeValueAsString(settings));
+        } catch (JsonProcessingException e) {
+            throw new BadRequestException("Invalid settings format");
+        }
         society = societyRepository.save(society);
         return ResponseEntity.ok(ApiResponse.success("Society settings updated successfully", society));
     }

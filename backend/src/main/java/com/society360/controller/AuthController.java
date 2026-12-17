@@ -1,8 +1,6 @@
 package com.society360.controller;
 
-import com.society360.dto.request.LoginRequest;
-import com.society360.dto.request.RefreshTokenRequest;
-import com.society360.dto.request.RegisterRequest;
+import com.society360.dto.request.*;
 import com.society360.dto.response.ApiResponse;
 import com.society360.dto.response.AuthResponse;
 import com.society360.dto.response.UserDto;
@@ -14,11 +12,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth")
-@Tag(name = "Authentication & Identity", description = "Endpoints for login, registration, token refresh, and demo accounts")
+@Tag(name = "Authentication & Identity", description = "Endpoints for login, registration, token refresh, password recovery, and profile")
 public class AuthController {
 
     private final AuthService authService;
@@ -63,5 +61,26 @@ public class AuthController {
     public ResponseEntity<ApiResponse<UserDto>> getCurrentUser() {
         UserDto user = authService.getCurrentUser();
         return ResponseEntity.ok(ApiResponse.success(user));
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Request a password reset token for a registered email")
+    public ResponseEntity<ApiResponse<Map<String, String>>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        Map<String, String> res = authService.forgotPassword(request);
+        return ResponseEntity.ok(ApiResponse.success(res.get("message"), res));
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Reset password using a valid single-use reset token")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.success("Password has been reset successfully. Please sign in with your new password.", null));
+    }
+
+    @PostMapping("/change-password")
+    @Operation(summary = "Change password for the currently authenticated user")
+    public ResponseEntity<ApiResponse<Void>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(request);
+        return ResponseEntity.ok(ApiResponse.success("Password updated successfully", null));
     }
 }

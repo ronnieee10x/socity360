@@ -105,10 +105,6 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         for (Map.Entry<String, BigDecimal[]> entry : monthlyMap.entrySet()) {
             trend.add(new SocietyAnalyticsDto.MonthlyFinancialPoint(entry.getKey(), entry.getValue()[0], entry.getValue()[1]));
         }
-        if (trend.isEmpty()) {
-            trend.add(new SocietyAnalyticsDto.MonthlyFinancialPoint("OCT-2026", new BigDecimal("3500.00"), new BigDecimal("3500.00")));
-            trend.add(new SocietyAnalyticsDto.MonthlyFinancialPoint("NOV-2026", new BigDecimal("11200.00"), BigDecimal.ZERO));
-        }
         dto.setFinancialTrend(trend);
 
         // 3. Complaints

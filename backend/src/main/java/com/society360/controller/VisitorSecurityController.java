@@ -75,9 +75,17 @@ public class VisitorSecurityController {
 
     @GetMapping("/expected")
     @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'SOCIETY_ADMIN')")
-    @Operation(summary = "List pre-approved expected visitors for today")
+    @Operation(summary = "List pre-approved expected visitors and approved walk-ins for today")
     public ResponseEntity<ApiResponse<List<VisitorEntryResponseDto>>> getExpectedVisitors() {
         List<VisitorEntryResponseDto> list = visitorSecurityService.getExpectedVisitors();
+        return ResponseEntity.ok(ApiResponse.success(list));
+    }
+
+    @GetMapping("/pending-approvals")
+    @PreAuthorize("hasAnyRole('FLAT_OWNER', 'TENANT', 'SECURITY_GUARD', 'SOCIETY_ADMIN')")
+    @Operation(summary = "List walk-in visitors awaiting resident approval")
+    public ResponseEntity<ApiResponse<List<VisitorEntryResponseDto>>> getPendingApprovals() {
+        List<VisitorEntryResponseDto> list = visitorSecurityService.getPendingApprovals();
         return ResponseEntity.ok(ApiResponse.success(list));
     }
 

@@ -1,9 +1,11 @@
 package com.society360.service.impl;
 
+import com.society360.domain.auth.Role;
 import com.society360.domain.auth.UserAccount;
 import com.society360.domain.complaint.Complaint;
 import com.society360.domain.property.Building;
 import com.society360.domain.property.Flat;
+import com.society360.domain.property.Occupancy;
 import com.society360.dto.complaint.AssignComplaintRequest;
 import com.society360.dto.complaint.ComplaintResponseDto;
 import com.society360.dto.complaint.CreateComplaintRequest;
@@ -14,6 +16,7 @@ import org.springframework.security.access.AccessDeniedException;
 import com.society360.repository.BuildingRepository;
 import com.society360.repository.ComplaintRepository;
 import com.society360.repository.FlatRepository;
+import com.society360.repository.OccupancyRepository;
 import com.society360.repository.UserAccountRepository;
 import com.society360.security.CustomUserPrincipal;
 import com.society360.security.TenantContextHolder;
@@ -40,6 +43,7 @@ public class ComplaintServiceImpl implements ComplaintService {
     private final FlatRepository flatRepository;
     private final BuildingRepository buildingRepository;
     private final UserAccountRepository userAccountRepository;
+    private final OccupancyRepository occupancyRepository;
 
     private static final String ALPHANUMERIC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private final SecureRandom random = new SecureRandom();
@@ -48,11 +52,13 @@ public class ComplaintServiceImpl implements ComplaintService {
             ComplaintRepository complaintRepository,
             FlatRepository flatRepository,
             BuildingRepository buildingRepository,
-            UserAccountRepository userAccountRepository) {
+            UserAccountRepository userAccountRepository,
+            OccupancyRepository occupancyRepository) {
         this.complaintRepository = complaintRepository;
         this.flatRepository = flatRepository;
         this.buildingRepository = buildingRepository;
         this.userAccountRepository = userAccountRepository;
+        this.occupancyRepository = occupancyRepository;
     }
 
     private UUID requireTenantId() {
@@ -80,6 +86,14 @@ public class ComplaintServiceImpl implements ComplaintService {
         Flat flat = flatRepository.findById(request.getFlatId())
                 .filter(f -> f.getSocietyId().equals(societyId))
                 .orElseThrow(() -> new ResourceNotFoundException("Flat not found in your society"));
+
+        if (user.getRole() == Role.FLAT_OWNER || user.getRole() == Role.TENANT) {
+            boolean hasApprovedFlat = occupancyRepository.findAllByUserId(user.getId()).stream()
+                    .anyMatch(o -> flat.getId().equals(o.getFlatId()) && societyId.equals(o.getSocietyId()) && "APPROVED".equalsIgnoreCase(o.getStatus()));
+            if (!hasApprovedFlat) {
+                throw new AccessDeniedException("You can only file complaints for your verified residence flat");
+            }
+        }
 
         String ticketNumber = "TKT-" + generateTicketCode(8);
 
@@ -131,10 +145,15 @@ public class ComplaintServiceImpl implements ComplaintService {
     @Override
     public ComplaintResponseDto updateStatus(UUID complaintId, UpdateComplaintStatusRequest request) {
         UUID societyId = requireTenantId();
+        UserAccount caller = getCurrentUser();
 
         Complaint complaint = complaintRepository.findById(complaintId)
                 .filter(c -> c.getSocietyId().equals(societyId))
                 .orElseThrow(() -> new ResourceNotFoundException("Complaint not found in this society"));
+
+        if (caller.getRole() == Role.MAINTENANCE_STAFF && !caller.getId().equals(complaint.getAssignedTo())) {
+            throw new AccessDeniedException("You can only update work orders assigned to you");
+        }
 
         String newStatus = request.getStatus().toUpperCase();
         complaint.setStatus(newStatus);
@@ -198,10 +217,22 @@ public class ComplaintServiceImpl implements ComplaintService {
     @Transactional(readOnly = true)
     public ComplaintResponseDto getComplaintById(UUID complaintId) {
         UUID societyId = requireTenantId();
+        UserAccount caller = getCurrentUser();
 
         Complaint complaint = complaintRepository.findById(complaintId)
                 .filter(c -> c.getSocietyId().equals(societyId))
                 .orElseThrow(() -> new ResourceNotFoundException("Complaint not found"));
+
+        if ((caller.getRole() == Role.FLAT_OWNER || caller.getRole() == Role.TENANT) &&
+                !caller.getId().equals(complaint.getCreatedBy())) {
+            boolean occupiesFlat = occupancyRepository.findAllByUserId(caller.getId()).stream()
+                    .anyMatch(o -> complaint.getFlatId().equals(o.getFlatId()) && "APPROVED".equalsIgnoreCase(o.getStatus()));
+            if (!occupiesFlat) {
+                throw new AccessDeniedException("You are not authorized to view this complaint");
+            }
+        } else if (caller.getRole() == Role.MAINTENANCE_STAFF && !caller.getId().equals(complaint.getAssignedTo())) {
+            throw new AccessDeniedException("You can only view complaints assigned to you");
+        }
 
         return mapToDto(complaint);
     }

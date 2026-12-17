@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
+import { useToast } from '../../context/ToastContext';
 import { SocietyApplication } from '../../types';
 import {
   FileCheck2,
@@ -9,10 +10,12 @@ import {
   ExternalLink,
   Search,
   Filter,
-  AlertCircle
+  AlertCircle,
+  MessageSquareMore
 } from 'lucide-react';
 
 export const SocietyApplicationsPage: React.FC = () => {
+  const { showToast } = useToast();
   const [applications, setApplications] = useState<SocietyApplication[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>('');
   const [search, setSearch] = useState('');
@@ -21,7 +24,7 @@ export const SocietyApplicationsPage: React.FC = () => {
 
   // Selected Application for Review Modal
   const [selectedApp, setSelectedApp] = useState<SocietyApplication | null>(null);
-  const [actionType, setActionType] = useState<'approve' | 'reject' | null>(null);
+  const [actionType, setActionType] = useState<'approve' | 'reject' | 'request_info' | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [adminPassword, setAdminPassword] = useState('Password@123');
   const [processing, setProcessing] = useState(false);
@@ -38,6 +41,7 @@ export const SocietyApplicationsPage: React.FC = () => {
       }
     } catch (err: any) {
       setError('Failed to fetch society applications');
+      showToast('error', 'Failed to fetch society applications');
     } finally {
       setLoading(false);
     }
@@ -55,12 +59,15 @@ export const SocietyApplicationsPage: React.FC = () => {
         adminPassword,
       });
       if (res.data?.success) {
+        showToast('success', `${selectedApp.societyName} approved and provisioned.`);
         setSelectedApp(null);
         setActionType(null);
         fetchApplications();
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Approval failed');
+      const msg = err.response?.data?.message || 'Approval failed';
+      setError(msg);
+      showToast('error', msg);
     } finally {
       setProcessing(false);
     }
@@ -77,13 +84,42 @@ export const SocietyApplicationsPage: React.FC = () => {
         reason: rejectReason,
       });
       if (res.data?.success) {
+        showToast('success', `Application rejected for ${selectedApp.societyName}.`);
         setSelectedApp(null);
         setActionType(null);
         setRejectReason('');
         fetchApplications();
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Rejection failed');
+      const msg = err.response?.data?.message || 'Rejection failed';
+      setError(msg);
+      showToast('error', msg);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleRequestInfo = async () => {
+    if (!selectedApp || !rejectReason.trim()) {
+      setError('Please specify what additional information or documents are required');
+      return;
+    }
+    setProcessing(true);
+    try {
+      const res = await api.post(`/super-admin/applications/${selectedApp.id}/request-info`, {
+        reason: rejectReason,
+      });
+      if (res.data?.success) {
+        showToast('info', `Requested additional information from ${selectedApp.applicantEmail}.`);
+        setSelectedApp(null);
+        setActionType(null);
+        setRejectReason('');
+        fetchApplications();
+      }
+    } catch (err: any) {
+      const msg = err.response?.data?.message || 'Request failed';
+      setError(msg);
+      showToast('error', msg);
     } finally {
       setProcessing(false);
     }
@@ -126,6 +162,7 @@ export const SocietyApplicationsPage: React.FC = () => {
             >
               <option value="">All Statuses</option>
               <option value="PENDING">Pending</option>
+              <option value="ADDITIONAL_INFORMATION_REQUIRED">Info Required</option>
               <option value="APPROVED">Approved</option>
               <option value="REJECTED">Rejected</option>
             </select>
@@ -194,26 +231,35 @@ export const SocietyApplicationsPage: React.FC = () => {
                             ? 'bg-emerald-100 text-emerald-800'
                             : app.status === 'REJECTED'
                             ? 'bg-rose-100 text-rose-800'
+                            : app.status === 'ADDITIONAL_INFORMATION_REQUIRED'
+                            ? 'bg-orange-100 text-orange-800'
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        {app.status}
+                        {app.status.replace(/_/g, ' ')}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-slate-400 text-[11px]">
                       {new Date(app.createdAt).toLocaleDateString()}
                     </td>
                     <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
-                      {app.status === 'PENDING' ? (
+                      {app.status === 'PENDING' || app.status === 'UNDER_REVIEW' || app.status === 'ADDITIONAL_INFORMATION_REQUIRED' ? (
                         <>
                           <button
-                            onClick={() => { setSelectedApp(app); setActionType('approve'); }}
+                            onClick={() => { setSelectedApp(app); setActionType('approve'); setError(null); }}
                             className="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-lg text-xs transition"
                           >
                             Approve
                           </button>
                           <button
-                            onClick={() => { setSelectedApp(app); setActionType('reject'); }}
+                            onClick={() => { setSelectedApp(app); setActionType('request_info'); setRejectReason(''); setError(null); }}
+                            className="px-2.5 py-1 bg-amber-50 text-amber-800 hover:bg-amber-100 font-semibold rounded-lg text-xs transition border border-amber-200 inline-flex items-center gap-1"
+                          >
+                            <MessageSquareMore className="w-3 h-3" />
+                            <span>Info</span>
+                          </button>
+                          <button
+                            onClick={() => { setSelectedApp(app); setActionType('reject'); setRejectReason(''); setError(null); }}
                             className="px-2.5 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold rounded-lg text-xs transition border border-rose-200"
                           >
                             Reject
@@ -222,9 +268,10 @@ export const SocietyApplicationsPage: React.FC = () => {
                       ) : (
                         <button
                           onClick={() => { setSelectedApp(app); setActionType(null); }}
-                          className="px-2.5 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold rounded-lg text-xs transition"
+                          className="px-2.5 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold rounded-lg text-xs transition inline-flex items-center gap-1"
                         >
-                          Details
+                          <Eye className="w-3 h-3" />
+                          <span>Details</span>
                         </button>
                       )}
                     </td>
@@ -238,7 +285,7 @@ export const SocietyApplicationsPage: React.FC = () => {
 
       {/* Review & Decision Modal */}
       {selectedApp && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex justify-between items-start border-b border-slate-100 pb-3 mb-4">
               <div>
@@ -270,6 +317,11 @@ export const SocietyApplicationsPage: React.FC = () => {
                 <span className="text-slate-400">Applicant:</span>
                 <span className="font-medium text-slate-900">{selectedApp.applicantName} ({selectedApp.applicantEmail})</span>
               </div>
+              {selectedApp.rejectionReason && (
+                <div className="pt-2 border-t border-slate-200 text-amber-800">
+                  <span className="font-semibold">Latest Review Note:</span> {selectedApp.rejectionReason}
+                </div>
+              )}
               {selectedApp.documentUrl && (
                 <div className="flex justify-between items-center pt-2 border-t border-slate-200">
                   <span className="text-slate-400">Attached Deed/Cert:</span>
@@ -299,6 +351,23 @@ export const SocietyApplicationsPage: React.FC = () => {
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
                     className="w-full bg-white border border-emerald-300 rounded-lg p-2 text-xs text-slate-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            {actionType === 'request_info' && (
+              <div className="space-y-3 mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200">
+                <p className="text-xs font-bold text-amber-900">Request Additional Information</p>
+                <p className="text-[11px] text-amber-800">Describe the missing documents or clarifications required from the society applicant.</p>
+                <div>
+                  <label className="block text-[11px] font-semibold text-amber-900 mb-1">Clarification Required *</label>
+                  <textarea
+                    rows={3}
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="e.g. Please attach scanned society registration certificate and managing committee authorization letter"
+                    className="w-full bg-white border border-amber-300 rounded-lg p-2 text-xs text-slate-900 focus:outline-none"
                   />
                 </div>
               </div>
@@ -338,6 +407,17 @@ export const SocietyApplicationsPage: React.FC = () => {
                   className="px-5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl text-xs transition disabled:opacity-50"
                 >
                   {processing ? 'Provisioning...' : 'Confirm Approval & Provision Workspace'}
+                </button>
+              )}
+
+              {actionType === 'request_info' && (
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={handleRequestInfo}
+                  className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs transition disabled:opacity-50"
+                >
+                  {processing ? 'Sending...' : 'Send Info Request'}
                 </button>
               )}
 

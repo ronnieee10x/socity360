@@ -9,11 +9,10 @@ import {
   ShieldAlert,
   Wrench,
   Receipt,
-  TrendingUp,
   ArrowRight,
-  Plus,
   DoorOpen,
-  CalendarCheck
+  UserCog,
+  ShieldCheck
 } from 'lucide-react';
 
 export const SocietyAdminDashboard: React.FC = () => {
@@ -23,9 +22,9 @@ export const SocietyAdminDashboard: React.FC = () => {
     totalFlats: 0,
     occupiedFlats: 0,
     vacantFlats: 0,
-    pendingVerifications: 2,
-    openComplaints: 3,
-    activeVisitors: 4,
+    pendingVerifications: 0,
+    openComplaints: 0,
+    activeVisitors: 0,
   });
   const [loading, setLoading] = useState(true);
 
@@ -33,24 +32,36 @@ export const SocietyAdminDashboard: React.FC = () => {
     const loadOverview = async () => {
       try {
         setLoading(true);
-        const [bldgsRes, flatsRes] = await Promise.all([
-          api.get('/buildings'),
-          api.get('/flats'),
+        const [bldgsRes, flatsRes, queueRes, compStatsRes, visitorsRes] = await Promise.all([
+          api.get('/buildings').catch(() => ({ data: { data: [] } })),
+          api.get('/flats').catch(() => ({ data: { data: [] } })),
+          api.get('/residents/verification-queue?status=PENDING').catch(() => ({ data: { data: [] } })),
+          api.get('/complaints/stats').catch(() => ({ data: { data: {} } })),
+          api.get('/visitors/active').catch(() => ({ data: { data: [] } })),
         ]);
 
         const buildings = bldgsRes.data?.data || [];
         const flats = flatsRes.data?.data || [];
+        const queue = queueRes.data?.data || [];
+        const compStats = compStatsRes.data?.data || {};
+        const activeVisitorsList = visitorsRes.data?.data || [];
 
         const occupied = flats.filter((f: any) => f.occupancyStatus !== 'VACANT').length;
         const vacant = flats.filter((f: any) => f.occupancyStatus === 'VACANT').length;
+        const openCompCount =
+          (Number(compStats.submitted) || 0) +
+          (Number(compStats.assigned) || 0) +
+          (Number(compStats.inProgress) || 0);
 
-        setStats((prev) => ({
-          ...prev,
+        setStats({
           totalBuildings: buildings.length,
           totalFlats: flats.length,
           occupiedFlats: occupied,
           vacantFlats: vacant,
-        }));
+          pendingVerifications: queue.length,
+          openComplaints: openCompCount,
+          activeVisitors: activeVisitorsList.length,
+        });
       } catch (err) {
         console.error('Failed to load admin stats', err);
       } finally {
@@ -96,17 +107,17 @@ export const SocietyAdminDashboard: React.FC = () => {
       </div>
 
       {/* Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs font-semibold">Buildings & Flats</span>
             <Building className="w-4 h-4 text-slate-400" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900">{stats.totalFlats}</span>
-            <span className="text-xs font-medium text-slate-500">across {stats.totalBuildings} towers</span>
+            <span className="text-2xl font-black text-slate-900">{loading ? '—' : stats.totalFlats}</span>
+            <span className="text-xs font-medium text-slate-500">across {loading ? '—' : stats.totalBuildings} towers</span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-2">{stats.vacantFlats} flats currently vacant</p>
+          <p className="text-[11px] text-slate-400 mt-2">{loading ? '...' : stats.vacantFlats} flats currently vacant</p>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -115,8 +126,8 @@ export const SocietyAdminDashboard: React.FC = () => {
             <Home className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-emerald-600">{occupancyRate}%</span>
-            <span className="text-xs font-medium text-slate-500">{stats.occupiedFlats} Occupied</span>
+            <span className="text-2xl font-black text-emerald-600">{loading ? '—' : `${occupancyRate}%`}</span>
+            <span className="text-xs font-medium text-slate-500">{loading ? '...' : stats.occupiedFlats} Occupied</span>
           </div>
           <div className="w-full bg-slate-100 rounded-full h-1.5 mt-3 overflow-hidden">
             <div className="bg-emerald-500 h-1.5 rounded-full" style={{ width: `${occupancyRate}%` }}></div>
@@ -129,10 +140,22 @@ export const SocietyAdminDashboard: React.FC = () => {
             <Users className="w-4 h-4 text-amber-500" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-amber-600">{stats.pendingVerifications}</span>
+            <span className="text-2xl font-black text-amber-600">{loading ? '—' : stats.pendingVerifications}</span>
             <span className="text-xs font-medium text-slate-500">Pending Review</span>
           </div>
           <p className="text-[11px] text-slate-400 mt-2">Owners & Tenants awaiting approval</p>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex items-center justify-between text-slate-500 mb-2">
+            <span className="text-xs font-semibold">Open Complaints</span>
+            <ShieldAlert className="w-4 h-4 text-rose-500" />
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl font-black text-slate-900">{loading ? '—' : stats.openComplaints}</span>
+            <span className="text-xs font-medium text-slate-500">Active Tickets</span>
+          </div>
+          <p className="text-[11px] text-slate-400 mt-2">Submitted, assigned or in progress</p>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -141,7 +164,7 @@ export const SocietyAdminDashboard: React.FC = () => {
             <DoorOpen className="w-4 h-4 text-teal-600" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900">{stats.activeVisitors}</span>
+            <span className="text-2xl font-black text-slate-900">{loading ? '—' : stats.activeVisitors}</span>
             <span className="text-xs font-medium text-emerald-600">On Premise Now</span>
           </div>
           <p className="text-[11px] text-slate-400 mt-2">Logged by Gate Security</p>
@@ -149,7 +172,7 @@ export const SocietyAdminDashboard: React.FC = () => {
       </div>
 
       {/* Operational Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         <Link
           to="/admin/properties"
           className="group bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-emerald-500/50 hover:shadow-md transition flex flex-col justify-between"
@@ -180,6 +203,57 @@ export const SocietyAdminDashboard: React.FC = () => {
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-teal-600">
             <span>Open Verification Queue</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition" />
+          </div>
+        </Link>
+
+        <Link
+          to="/admin/users"
+          className="group bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-emerald-500/50 hover:shadow-md transition flex flex-col justify-between"
+        >
+          <div>
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
+              <UserCog className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-sm group-hover:text-indigo-600 transition">Staff & Role Management</h3>
+            <p className="text-xs text-slate-500 mt-1">Create Committee Members, Security Guards, and Maintenance Staff accounts.</p>
+          </div>
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-indigo-600">
+            <span>Manage Staff & Roles</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition" />
+          </div>
+        </Link>
+
+        <Link
+          to="/admin/complaints"
+          className="group bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-emerald-500/50 hover:shadow-md transition flex flex-col justify-between"
+        >
+          <div>
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-3">
+              <Wrench className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-sm group-hover:text-rose-600 transition">Complaints Helpdesk</h3>
+            <p className="text-xs text-slate-500 mt-1">Assign resident maintenance tickets to verified technicians and track progress.</p>
+          </div>
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-rose-600">
+            <span>View Helpdesk</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition" />
+          </div>
+        </Link>
+
+        <Link
+          to="/admin/visitors"
+          className="group bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-emerald-500/50 hover:shadow-md transition flex flex-col justify-between"
+        >
+          <div>
+            <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center mb-3">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-sm group-hover:text-sky-600 transition">Gate & Visitor Logs</h3>
+            <p className="text-xs text-slate-500 mt-1">Audit active guests, pending walk-in approvals, and entry/exit gate history.</p>
+          </div>
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-sky-600">
+            <span>Inspect Gate Logs</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition" />
           </div>
         </Link>

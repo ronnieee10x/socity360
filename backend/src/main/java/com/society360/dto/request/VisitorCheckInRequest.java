@@ -4,6 +4,7 @@ import java.util.UUID;
 
 public class VisitorCheckInRequest {
 
+    private UUID visitorId; // If guard checks in an already resident-approved walk-in request
     private String passCode; // If verifying pre-approved 6-digit PIN
 
     // Or for walk-in entry:
@@ -13,8 +14,17 @@ public class VisitorCheckInRequest {
     private String purpose; // GUEST, DELIVERY, CAB, SERVICE_REPAIR, OTHER
     private String vehicleNumber;
     private String photoUrl;
+    private Boolean requireResidentApproval;
 
     public VisitorCheckInRequest() {}
+
+    public UUID getVisitorId() {
+        return visitorId;
+    }
+
+    public void setVisitorId(UUID visitorId) {
+        this.visitorId = visitorId;
+    }
 
     public String getPassCode() {
         return passCode;
@@ -70,5 +80,13 @@ public class VisitorCheckInRequest {
 
     public void setPhotoUrl(String photoUrl) {
         this.photoUrl = photoUrl;
+    }
+
+    public Boolean getRequireResidentApproval() {
+        return requireResidentApproval;
+    }
+
+    public void setRequireResidentApproval(Boolean requireResidentApproval) {
+        this.requireResidentApproval = requireResidentApproval;
     }
 }

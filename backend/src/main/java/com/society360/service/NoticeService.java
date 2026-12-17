@@ -12,5 +12,7 @@ public interface NoticeService {
 
     List<NoticeResponseDto> getActiveNotices();
 
+    NoticeResponseDto markAsRead(UUID noticeId);
+
     void archiveNotice(UUID noticeId);
 }

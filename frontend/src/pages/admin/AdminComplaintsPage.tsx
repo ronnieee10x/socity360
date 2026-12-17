@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../services/api';
+import { useToast } from '../../context/ToastContext';
 import { ComplaintResponseDto } from '../../types';
 import {
   Wrench,
@@ -18,7 +20,9 @@ import {
 } from 'lucide-react';
 
 export const AdminComplaintsPage: React.FC = () => {
+  const { showToast } = useToast();
   const [complaints, setComplaints] = useState<ComplaintResponseDto[]>([]);
+  const [staffList, setStaffList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -39,15 +43,18 @@ export const AdminComplaintsPage: React.FC = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [compRes, statRes] = await Promise.all([
+      const [compRes, statRes, staffRes] = await Promise.all([
         api.get(`/complaints${activeTab !== 'ALL' ? `?status=${activeTab}` : ''}`).catch(() => ({ data: { data: [] } })),
-        api.get('/complaints/stats').catch(() => ({ data: { data: {} } }))
+        api.get('/complaints/stats').catch(() => ({ data: { data: {} } })),
+        api.get('/users/maintenance-staff').catch(() => ({ data: { data: [] } }))
       ]);
 
       setComplaints(compRes.data?.data || []);
       setStats(statRes.data?.data || {});
+      setStaffList(staffRes.data?.data || []);
     } catch (err) {
       console.error('Failed to load admin complaints', err);
+      showToast('error', 'Failed to load complaints queue');
     } finally {
       setLoading(false);
     }
@@ -66,11 +73,14 @@ export const AdminComplaintsPage: React.FC = () => {
       await api.put(`/complaints/${selectedTicket.id}/assign`, {
         assignedToId: assigneeId
       });
+      showToast('success', `Ticket ${selectedTicket.ticketNumber} assigned successfully.`);
       setShowAssignModal(false);
       setSelectedTicket(null);
+      setAssigneeId('');
       loadData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to assign staff', err);
+      showToast('error', err.response?.data?.message || 'Failed to assign technician');
     } finally {
       setSubmittingAssign(false);
     }
@@ -86,12 +96,14 @@ export const AdminComplaintsPage: React.FC = () => {
         status: newStatus,
         resolutionNotes: resolutionNotes
       });
+      showToast('success', `Ticket status updated to ${newStatus}.`);
       setShowStatusModal(false);
       setSelectedTicket(null);
       setResolutionNotes('');
       loadData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to update status', err);
+      showToast('error', err.response?.data?.message || 'Failed to update ticket status');
     } finally {
       setSubmittingStatus(false);
     }
@@ -368,27 +380,51 @@ export const AdminComplaintsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Select Maintenance Technician *
                 </label>
-                <div className="space-y-2">
-                  <div
-                    onClick={() => setAssigneeId('00000000-0000-0000-0000-000000000007')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                      assigneeId === '00000000-0000-0000-0000-000000000007'
-                        ? 'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-600'
-                        : 'border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div>
-                      <div className="font-semibold text-xs text-slate-900">Sunil Jadhav</div>
-                      <div className="text-[11px] text-slate-500">Senior Technician (Plumbing, Electrical, Civil)</div>
-                    </div>
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">
-                      Available
-                    </span>
+                {staffList.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-800 space-y-2">
+                    <p className="font-semibold">No maintenance technicians registered in this society yet.</p>
+                    <p className="text-amber-700">Create a Maintenance Staff account before assigning tickets.</p>
+                    <Link
+                      to="/admin/users"
+                      className="inline-flex items-center px-3 py-1.5 bg-amber-600 text-white font-bold rounded-lg hover:bg-amber-700 transition"
+                    >
+                      Add Maintenance Staff
+                    </Link>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {staffList.map((staff) => (
+                      <div
+                        key={staff.id}
+                        onClick={() => setAssigneeId(staff.id)}
+                        className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                          assigneeId === staff.id
+                            ? 'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-600'
+                            : 'border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-semibold text-xs text-slate-900">{staff.fullName}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {staff.phone || staff.email}
+                          </div>
+                        </div>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                            staff.status === 'ACTIVE'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >
+                          {staff.status || 'ACTIVE'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="pt-2 flex justify-end gap-3">

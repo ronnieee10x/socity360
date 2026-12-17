@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { NoticeResponseDto } from '../../types';
 import {
   Bell,
@@ -13,16 +14,20 @@ import {
   Trash2,
   X,
   Megaphone,
-  UserCheck
+  UserCheck,
+  CheckCheck,
+  Eye
 } from 'lucide-react';
 
 export const NoticesPage: React.FC = () => {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const isAdminOrCommittee = user?.role === 'SOCIETY_ADMIN' || user?.role === 'COMMITTEE_MEMBER';
 
   const [notices, setNotices] = useState<NoticeResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState<string>('ALL');
+  const [markingId, setMarkingId] = useState<string | null>(null);
 
   // Broadcast Modal
   const [showModal, setShowModal] = useState(false);
@@ -41,6 +46,7 @@ export const NoticesPage: React.FC = () => {
       setNotices(res.data?.data || []);
     } catch (err) {
       console.error('Failed to load notices', err);
+      showToast('error', 'Failed to load society notices');
     } finally {
       setLoading(false);
     }
@@ -60,6 +66,7 @@ export const NoticesPage: React.FC = () => {
         noticeType: formData.noticeType,
         priority: formData.priority
       });
+      showToast('success', 'Circular broadcasted to society residents.');
       setShowModal(false);
       setFormData({
         title: '',
@@ -68,10 +75,30 @@ export const NoticesPage: React.FC = () => {
         priority: 'NORMAL'
       });
       loadNotices();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to broadcast notice', err);
+      showToast('error', err.response?.data?.message || 'Failed to publish notice');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleMarkAsRead = async (id: string) => {
+    try {
+      setMarkingId(id);
+      await api.post(`/notices/${id}/read`);
+      setNotices((prev) =>
+        prev.map((n) =>
+          n.id === id
+            ? { ...n, read: true, readCount: n.read ? n.readCount : (n.readCount || 0) + 1 }
+            : n
+        )
+      );
+      showToast('success', 'Notice marked as read.');
+    } catch (err: any) {
+      showToast('error', err.response?.data?.message || 'Failed to mark notice as read');
+    } finally {
+      setMarkingId(null);
     }
   };
 
@@ -79,9 +106,11 @@ export const NoticesPage: React.FC = () => {
     if (!confirm('Are you sure you want to remove this circular?')) return;
     try {
       await api.delete(`/notices/${id}`);
+      showToast('success', 'Circular removed.');
       loadNotices();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to delete notice', err);
+      showToast('error', err.response?.data?.message || 'Failed to delete notice');
     }
   };
 
@@ -172,58 +201,91 @@ export const NoticesPage: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredNotices.map((n) => (
-            <div
-              key={n.id}
-              className={`bg-white rounded-2xl p-6 border shadow-sm transition-all flex flex-col justify-between ${
-                n.priority === 'URGENT' ? 'border-rose-200 ring-1 ring-rose-100' : 'border-slate-100'
-              }`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                        n.noticeType === 'MAINTENANCE'
-                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                          : n.noticeType === 'EVENT'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : n.noticeType === 'EMERGENCY'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                          : 'bg-slate-100 text-slate-700'
-                      }`}
-                    >
-                      {n.noticeType}
-                    </span>
-                    {n.priority === 'URGENT' && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
-                        Urgent
+              <div
+                key={n.id}
+                className={`bg-white rounded-2xl p-6 border shadow-sm transition-all flex flex-col justify-between ${
+                  n.priority === 'URGENT'
+                    ? 'border-rose-200 ring-1 ring-rose-100'
+                    : !n.read
+                    ? 'border-indigo-200 ring-1 ring-indigo-50'
+                    : 'border-slate-100'
+                }`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                          n.noticeType === 'MAINTENANCE'
+                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                            : n.noticeType === 'EVENT'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : n.noticeType === 'EMERGENCY'
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {n.noticeType}
                       </span>
+                      {n.priority === 'URGENT' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
+                          Urgent
+                        </span>
+                      )}
+                      {!n.read && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+                          Unread
+                        </span>
+                      )}
+                    </div>
+
+                    {isAdminOrCommittee && (
+                      <button
+                        onClick={() => handleDelete(n.id)}
+                        className="text-slate-400 hover:text-rose-600 p-1"
+                        title="Archive notice"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     )}
                   </div>
 
-                  {isAdminOrCommittee && (
-                    <button
-                      onClick={() => handleDelete(n.id)}
-                      className="text-slate-400 hover:text-rose-600 p-1"
-                      title="Archive notice"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
+                  <h3 className="text-base font-bold text-slate-900 mt-3">{n.title}</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed mt-2">{n.content}</p>
                 </div>
 
-                <h3 className="text-base font-bold text-slate-900 mt-3">{n.title}</h3>
-                <p className="text-xs text-slate-600 leading-relaxed mt-2">{n.content}</p>
-              </div>
-
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-                <div className="flex items-center gap-1.5 font-medium text-slate-600">
-                  <UserCheck className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>{n.publishedByName}</span>
+                <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1.5 font-medium text-slate-600">
+                      <UserCheck className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>{n.publishedByName}</span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-slate-400" title="Total acknowledgements">
+                      <Eye className="w-3.5 h-3.5" />
+                      {n.readCount ?? 0} reads
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {!n.read ? (
+                      <button
+                        type="button"
+                        onClick={() => handleMarkAsRead(n.id)}
+                        disabled={markingId === n.id}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition disabled:opacity-50"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        <span>{markingId === n.id ? 'Marking...' : 'Mark as Read'}</span>
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        Read
+                      </span>
+                    )}
+                    <span>{new Date(n.createdAt).toLocaleDateString()}</span>
+                  </div>
                 </div>
-                <span>{new Date(n.createdAt).toLocaleDateString()}</span>
               </div>
-            </div>
           ))}
         </div>
       )}

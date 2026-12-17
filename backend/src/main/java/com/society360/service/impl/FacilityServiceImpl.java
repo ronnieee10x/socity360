@@ -1,5 +1,6 @@
 package com.society360.service.impl;
 
+import com.society360.domain.auth.Role;
 import com.society360.domain.auth.UserAccount;
 import com.society360.domain.facility.Facility;
 import com.society360.domain.facility.FacilityBooking;
@@ -14,12 +15,14 @@ import com.society360.exception.ResourceNotFoundException;
 import com.society360.repository.FacilityBookingRepository;
 import com.society360.repository.FacilityRepository;
 import com.society360.repository.FlatRepository;
+import com.society360.repository.OccupancyRepository;
 import com.society360.repository.UserAccountRepository;
 import com.society360.security.CustomUserPrincipal;
 import com.society360.security.TenantContextHolder;
 import com.society360.service.FacilityService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -42,16 +45,19 @@ public class FacilityServiceImpl implements FacilityService {
     private final FacilityBookingRepository bookingRepository;
     private final FlatRepository flatRepository;
     private final UserAccountRepository userRepository;
+    private final OccupancyRepository occupancyRepository;
 
     public FacilityServiceImpl(
             FacilityRepository facilityRepository,
             FacilityBookingRepository bookingRepository,
             FlatRepository flatRepository,
-            UserAccountRepository userRepository) {
+            UserAccountRepository userRepository,
+            OccupancyRepository occupancyRepository) {
         this.facilityRepository = facilityRepository;
         this.bookingRepository = bookingRepository;
         this.flatRepository = flatRepository;
         this.userRepository = userRepository;
+        this.occupancyRepository = occupancyRepository;
     }
 
     private UUID requireTenantId() {
@@ -120,6 +126,14 @@ public class FacilityServiceImpl implements FacilityService {
         Flat flat = flatRepository.findById(request.getFlatId())
                 .filter(f -> f.getSocietyId().equals(societyId))
                 .orElseThrow(() -> new ResourceNotFoundException("Flat not found in your society"));
+
+        if (user.getRole() == Role.FLAT_OWNER || user.getRole() == Role.TENANT) {
+            boolean ownsFlat = occupancyRepository.findAllByUserId(user.getId()).stream()
+                    .anyMatch(o -> flat.getId().equals(o.getFlatId()) && societyId.equals(o.getSocietyId()) && "APPROVED".equalsIgnoreCase(o.getStatus()));
+            if (!ownsFlat) {
+                throw new AccessDeniedException("You can only book facilities using your verified residence flat");
+            }
+        }
 
         if (!request.getStartTime().isBefore(request.getEndTime())) {
             throw new BadRequestException("Booking start time must be before end time");
@@ -209,9 +223,16 @@ public class FacilityServiceImpl implements FacilityService {
     @Override
     public void cancelBooking(UUID bookingId) {
         UUID societyId = requireTenantId();
+        UserAccount caller = getCurrentUser();
         FacilityBooking booking = bookingRepository.findById(bookingId)
                 .filter(b -> b.getSocietyId().equals(societyId))
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+
+        if (caller.getRole() != Role.SOCIETY_ADMIN &&
+            caller.getRole() != Role.COMMITTEE_MEMBER &&
+            !caller.getId().equals(booking.getBookedBy())) {
+            throw new AccessDeniedException("You can only cancel your own facility bookings");
+        }
 
         booking.setStatus("CANCELLED");
         bookingRepository.save(booking);

@@ -15,6 +15,8 @@ public class NoticeResponseDto {
     private String publishedByRole;
     private Instant expiresAt;
     private Instant createdAt;
+    private long readCount;
+    private boolean read;
 
     public NoticeResponseDto() {}
 
@@ -104,5 +106,21 @@ public class NoticeResponseDto {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public long getReadCount() {
+        return readCount;
+    }
+
+    public void setReadCount(long readCount) {
+        this.readCount = readCount;
+    }
+
+    public boolean isRead() {
+        return read;
+    }
+
+    public void setRead(boolean read) {
+        this.read = read;
     }
 }

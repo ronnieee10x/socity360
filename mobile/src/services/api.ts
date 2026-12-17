@@ -2,7 +2,7 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Default to local machine or configurable backend host
-export const BASE_API_URL = 'http://10.0.2.2:8080/api'; // Android Emulator alias for localhost, or http://localhost:8080/api for iOS
+export const BASE_API_URL = 'http://10.0.2.2:8080/api/v1'; // Android Emulator alias for localhost, or http://localhost:8080/api/v1 for iOS
 
 const api = axios.create({
   baseURL: BASE_API_URL,

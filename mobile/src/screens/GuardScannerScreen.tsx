@@ -52,7 +52,7 @@ export const GuardScannerScreen: React.FC = () => {
 
   const handleCheckOut = async (visitorId: string) => {
     try {
-      await api.post(`/visitors/check-out/${visitorId}`);
+      await api.post(`/visitors/${visitorId}/check-out`);
       Alert.alert('Checked Out', 'Visitor exit recorded successfully');
       loadActiveVisitors();
     } catch (err: any) {

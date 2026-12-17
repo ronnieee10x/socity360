@@ -7,10 +7,13 @@ import com.society360.domain.property.Building;
 import com.society360.domain.property.Flat;
 import com.society360.domain.property.Occupancy;
 import com.society360.domain.property.Wing;
+import com.society360.domain.society.Society;
 import com.society360.dto.request.ResidentJoinRequest;
 import com.society360.dto.request.VerifyResidentRequest;
+import com.society360.dto.response.FlatResponseDto;
 import com.society360.dto.response.OccupancyResponseDto;
 import com.society360.exception.BadRequestException;
+import com.society360.exception.DuplicateResourceException;
 import com.society360.exception.ResourceNotFoundException;
 import com.society360.repository.*;
 import com.society360.security.CustomUserPrincipal;
@@ -24,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -35,6 +40,7 @@ public class ResidentServiceImpl implements ResidentService {
     private final BuildingRepository buildingRepository;
     private final WingRepository wingRepository;
     private final UserAccountRepository userRepository;
+    private final SocietyRepository societyRepository;
     private final AuditLogRepository auditLogRepository;
 
     public ResidentServiceImpl(
@@ -43,12 +49,14 @@ public class ResidentServiceImpl implements ResidentService {
             BuildingRepository buildingRepository,
             WingRepository wingRepository,
             UserAccountRepository userRepository,
+            SocietyRepository societyRepository,
             AuditLogRepository auditLogRepository) {
         this.occupancyRepository = occupancyRepository;
         this.flatRepository = flatRepository;
         this.buildingRepository = buildingRepository;
         this.wingRepository = wingRepository;
         this.userRepository = userRepository;
+        this.societyRepository = societyRepository;
         this.auditLogRepository = auditLogRepository;
     }
 
@@ -77,10 +85,26 @@ public class ResidentServiceImpl implements ResidentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Specified flat not found"));
 
         UUID societyId = flat.getSocietyId();
+        Society society = societyRepository.findById(societyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Society not found"));
+        if (!"ACTIVE".equalsIgnoreCase(society.getStatus())) {
+            throw new BadRequestException("This society is not currently accepting onboarding requests");
+        }
 
-        // Check if there is already an active occupancy for this flat
-        if ("OWNER".equalsIgnoreCase(request.getOccupancyType()) && occupancyRepository.existsByFlatIdAndStatus(flat.getId(), "APPROVED")) {
-            // Already owned
+        // Reject if user already has an active pending request for this flat
+        boolean alreadyPending = occupancyRepository.findAllByUserId(user.getId()).stream()
+                .anyMatch(o -> o.getFlatId().equals(flat.getId()) && "PENDING".equalsIgnoreCase(o.getStatus()));
+        if (alreadyPending) {
+            throw new DuplicateResourceException("You already have a pending verification request for Flat " + flat.getFlatNumber());
+        }
+
+        // Prevent claiming OWNER if an approved OWNER is already registered for the flat
+        if ("OWNER".equalsIgnoreCase(request.getOccupancyType())) {
+            boolean ownerExists = occupancyRepository.findAllByFlatId(flat.getId()).stream()
+                    .anyMatch(o -> "OWNER".equalsIgnoreCase(o.getOccupancyType()) && "APPROVED".equalsIgnoreCase(o.getStatus()));
+            if (ownerExists) {
+                throw new DuplicateResourceException("Flat " + flat.getFlatNumber() + " already has a verified owner. Please register as TENANT or contact your Society Admin.");
+            }
         }
 
         Occupancy occupancy = new Occupancy(
@@ -94,7 +118,9 @@ public class ResidentServiceImpl implements ResidentService {
         occupancy = occupancyRepository.save(occupancy);
 
         user.setSocietyId(societyId);
-        user.setStatus("PENDING_VERIFICATION");
+        if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+            user.setStatus("PENDING_VERIFICATION");
+        }
         userRepository.save(user);
 
         Building building = buildingRepository.findById(flat.getBuildingId()).orElse(null);
@@ -158,7 +184,6 @@ public class ResidentServiceImpl implements ResidentService {
             occupancy.setVerifiedBy(admin.getId());
             occupancy.setVerifiedAt(Instant.now());
 
-            // Set flat occupancy status
             if ("OWNER".equalsIgnoreCase(occupancy.getOccupancyType())) {
                 flat.setOccupancyStatus("OWNER_OCCUPIED");
                 resident.setRole(Role.FLAT_OWNER);
@@ -252,8 +277,12 @@ public class ResidentServiceImpl implements ResidentService {
     public OccupancyResponseDto getMyOccupancy() {
         UserAccount user = getCurrentUser();
         Occupancy occ = occupancyRepository.findByUserIdAndStatus(user.getId(), "APPROVED")
-                .orElseGet(() -> occupancyRepository.findFirstByUserIdOrderByCreatedAtDesc(user.getId())
-                        .orElseThrow(() -> new ResourceNotFoundException("No occupancy record found for current resident")));
+                .or(() -> occupancyRepository.findFirstByUserIdOrderByCreatedAtDesc(user.getId()))
+                .orElse(null);
+
+        if (occ == null) {
+            return null;
+        }
 
         Flat flat = flatRepository.findById(occ.getFlatId()).orElse(null);
         Building building = flat != null ? buildingRepository.findById(flat.getBuildingId()).orElse(null) : null;
@@ -268,5 +297,36 @@ public class ResidentServiceImpl implements ResidentService {
                 user.getEmail(),
                 user.getPhone()
         );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FlatResponseDto> getOnboardingFlats(UUID societyId) {
+        UUID targetSocietyId = societyId;
+        if (targetSocietyId == null) {
+            targetSocietyId = getCurrentUser().getSocietyId();
+        }
+        if (targetSocietyId == null) {
+            throw new BadRequestException("Society selection is required to view available flats");
+        }
+
+        Society society = societyRepository.findById(targetSocietyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Selected society not found"));
+        if (!"ACTIVE".equalsIgnoreCase(society.getStatus())) {
+            throw new BadRequestException("Selected society is not currently active");
+        }
+
+        Map<UUID, String> buildingNames = buildingRepository.findAllBySocietyId(targetSocietyId)
+                .stream().collect(Collectors.toMap(Building::getId, Building::getName));
+        Map<UUID, String> wingNames = wingRepository.findAllBySocietyId(targetSocietyId)
+                .stream().collect(Collectors.toMap(Wing::getId, Wing::getName));
+
+        return flatRepository.findAllBySocietyIdOrderByFlatNumberAsc(targetSocietyId).stream()
+                .map(f -> new FlatResponseDto(
+                        f,
+                        buildingNames.getOrDefault(f.getBuildingId(), "Unknown"),
+                        wingNames.getOrDefault(f.getWingId(), "Unknown")
+                ))
+                .toList();
     }
 }

@@ -15,7 +15,6 @@ interface AuthContextType {
   user: MobileUser | null;
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
-  demoLogin: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -54,16 +53,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         fullName: authData.user.fullName,
         email: authData.user.email,
         role: authData.user.role,
-        societyId: authData.societyId,
-        societyName: authData.societyName,
+        societyId: authData.user.societyId,
+        societyName: authData.user.societyName,
       };
+      if (u.societyId) {
+        await AsyncStorage.setItem('society_id', u.societyId);
+      }
       await AsyncStorage.setItem('auth_user', JSON.stringify(u));
       setUser(u);
     }
-  };
-
-  const demoLogin = async (email: string) => {
-    return login(email, 'Password@123');
   };
 
   const logout = async () => {
@@ -72,7 +70,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, demoLogin, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

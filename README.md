@@ -24,6 +24,42 @@
 
 ---
 
+## 🎬 Live Full-HD Product Demo (02:15)
+
+<p align="center">
+  <a href="https://github.com/ronnieee10x/socity360/releases/download/v1.0.0-demo/society360-live-demo.mp4">
+    <img src="./docs/screenshots/society360-live-demo-preview.gif" alt="Society360 Live Full-HD Product Demo Preview — Click to Watch or Download MP4" width="100%"/>
+  </a>
+</p>
+
+<p align="center">
+  <b>Click the preview above or use the links below to watch/download the full 1080p walkthrough (<code>1920x1080</code> H.264 MP4, 11.6 MB, 02:15)</b><br/>
+  <a href="https://github.com/ronnieee10x/socity360/releases/download/v1.0.0-demo/society360-live-demo.mp4"><b>▶️ Watch / Download Full-HD MP4</b></a>
+  &nbsp;&bull;&nbsp;
+  <a href="https://github.com/ronnieee10x/socity360/releases/tag/v1.0.0-demo"><b>📦 View GitHub Release (<code>v1.0.0-demo</code>)</b></a>
+</p>
+
+<details>
+<summary><b>📑 Demo Chapters & Feature Walkthrough Timestamps</b></summary>
+
+| Timestamp | Role / Area | Feature Demonstrated |
+| :--- | :--- | :--- |
+| `00:00` | **Public SaaS** | Landing Page Tour (`/landing`) |
+| `00:17` | **Society Admin** | Overview & Operational Analytics |
+| `00:29` | **Society Admin** | Property Setup & Resident KYC Approval |
+| `00:39` | **Society Admin** | Billing & Batch Invoice Generation |
+| `00:45` | **Flat Owner** | Dashboard & Pre-Approved 6-Digit Guest Pass (`890190`) |
+| `00:59` | **Flat Owner** | Maintenance Dues Payment & Digital Receipt |
+| `01:07` | **Flat Owner** | Smart Amenity Booking (`Tennis Court 1`) |
+| `01:13` | **Flat Owner** | Submit Maintenance Complaint |
+| `01:23` | **Security Guard** | 6-Digit Pass Verification & Walk-In Entry |
+| `01:40` | **Admin & Staff** | Admin Triage & Maintenance Staff Resolution |
+| `02:04` | **Committee Member** | Collections & Complaints Oversight |
+
+</details>
+
+---
+
 ## 📸 Live Application Showcase
 
 <table align="center" width="100%">

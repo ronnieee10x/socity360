@@ -33,6 +33,12 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
     return <Navigate to={getDefaultDashboardForRole(user.role)} replace />;
   }
 
+  // Unverified residents must complete KYC on their root dashboard first
+  const defaultPath = getDefaultDashboardForRole(user.role);
+  if (user.status === 'PENDING_VERIFICATION' && location.pathname !== defaultPath) {
+    return <Navigate to={defaultPath} replace />;
+  }
+
   return <>{children}</>;
 };
 

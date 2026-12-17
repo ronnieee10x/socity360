@@ -15,5 +15,6 @@ public interface VisitorSecurityService {
     VisitorEntryResponseDto residentDecision(UUID visitorId, VisitorDecisionRequest request);
     List<VisitorEntryResponseDto> getActiveVisitors();
     List<VisitorEntryResponseDto> getExpectedVisitors();
+    List<VisitorEntryResponseDto> getPendingApprovals();
     List<VisitorEntryResponseDto> getVisitorHistory(UUID flatId);
 }

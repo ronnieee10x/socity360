@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
+import { useToast } from '../../context/ToastContext';
 import { Building, Wing, Flat } from '../../types';
 import {
   Building2,
@@ -9,10 +10,13 @@ import {
   Filter,
   CheckCircle,
   AlertCircle,
+  Edit2,
+  Trash2,
   X
 } from 'lucide-react';
 
 export const PropertyManagementPage: React.FC = () => {
+  const { showToast } = useToast();
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [wings, setWings] = useState<Wing[]>([]);
   const [flats, setFlats] = useState<any[]>([]);
@@ -28,6 +32,13 @@ export const PropertyManagementPage: React.FC = () => {
   const [showAddBuilding, setShowAddBuilding] = useState(false);
   const [showAddWing, setShowAddWing] = useState(false);
   const [showAddFlat, setShowAddFlat] = useState(false);
+  const [editingFlat, setEditingFlat] = useState<any | null>(null);
+  const [editFlatForm, setEditFlatForm] = useState({
+    flatType: '2BHK',
+    squareFeet: 1150,
+    occupancyStatus: 'VACANT',
+  });
+  const [savingFlatEdit, setSavingFlatEdit] = useState(false);
 
   // Form states
   const [newBuilding, setNewBuilding] = useState({ name: '', totalFloors: 1, description: '' });
@@ -107,10 +118,13 @@ export const PropertyManagementPage: React.FC = () => {
       if (res.data?.success) {
         setShowAddBuilding(false);
         setNewBuilding({ name: '', totalFloors: 1, description: '' });
+        showToast('success', 'Building added successfully.');
         loadData();
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to add building');
+      const msg = err.response?.data?.message || 'Failed to add building';
+      setError(msg);
+      showToast('error', msg);
     }
   };
 
@@ -121,10 +135,13 @@ export const PropertyManagementPage: React.FC = () => {
       if (res.data?.success) {
         setShowAddWing(false);
         setNewWing({ buildingId: '', name: '' });
+        showToast('success', 'Wing added successfully.');
         loadWingsForBuilding(selectedBuildingId);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create wing');
+      const msg = err.response?.data?.message || 'Failed to create wing';
+      setError(msg);
+      showToast('error', msg);
     }
   };
 
@@ -142,10 +159,53 @@ export const PropertyManagementPage: React.FC = () => {
           flatType: '2BHK',
           squareFeet: 1150.0,
         });
+        showToast('success', 'Flat registered successfully.');
         loadFlats();
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create flat');
+      const msg = err.response?.data?.message || 'Failed to create flat';
+      setError(msg);
+      showToast('error', msg);
+    }
+  };
+
+  const openEditFlatModal = (flat: any) => {
+    setEditingFlat(flat);
+    setEditFlatForm({
+      flatType: flat.flatType || '2BHK',
+      squareFeet: flat.squareFeet || 1150,
+      occupancyStatus: flat.occupancyStatus || 'VACANT',
+    });
+  };
+
+  const handleUpdateFlat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingFlat) return;
+    try {
+      setSavingFlatEdit(true);
+      await api.put(`/flats/${editingFlat.id}`, editFlatForm);
+      showToast('success', `Flat ${editingFlat.flatNumber} updated.`);
+      setEditingFlat(null);
+      loadFlats();
+    } catch (err: any) {
+      const msg = err.response?.data?.message || 'Failed to update flat';
+      setError(msg);
+      showToast('error', msg);
+    } finally {
+      setSavingFlatEdit(false);
+    }
+  };
+
+  const handleDeleteFlat = async (flat: any) => {
+    if (!window.confirm(`Delete flat ${flat.flatNumber}? Only VACANT flats can be removed.`)) return;
+    try {
+      await api.delete(`/flats/${flat.id}`);
+      showToast('success', `Flat ${flat.flatNumber} deleted.`);
+      loadFlats();
+    } catch (err: any) {
+      const msg = err.response?.data?.message || 'Failed to delete flat (must be VACANT)';
+      setError(msg);
+      showToast('error', msg);
     }
   };
 
@@ -160,7 +220,7 @@ export const PropertyManagementPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900 tracking-tight">Buildings & Flats Management</h2>
-          <p className="text-xs text-slate-500 mt-0.5">Hierarchical Property Structure: Society $\to$ Building $\to$ Wing $\to$ Floor $\to$ Flat</p>
+          <p className="text-xs text-slate-500 mt-0.5">Hierarchical Property Structure: Society &rarr; Building &rarr; Wing &rarr; Floor &rarr; Flat</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -286,21 +346,41 @@ export const PropertyManagementPage: React.FC = () => {
             {filteredFlats.map((flat) => (
               <div
                 key={flat.id}
-                className="p-3.5 rounded-xl border border-slate-200 hover:border-emerald-500/60 transition bg-slate-50/50 hover:bg-white hover:shadow-md flex flex-col justify-between"
+                className="group p-3.5 rounded-xl border border-slate-200 hover:border-emerald-500/60 transition bg-slate-50/50 hover:bg-white hover:shadow-md flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-1">
                     <span className="font-black text-slate-900 text-base">{flat.flatNumber}</span>
-                    <span
-                      className={`w-2 h-2 rounded-full mt-1.5 ${
-                        flat.occupancyStatus === 'OWNER_OCCUPIED'
-                          ? 'bg-emerald-500'
-                          : flat.occupancyStatus === 'TENANT_OCCUPIED'
-                          ? 'bg-teal-500'
-                          : 'bg-slate-300'
-                      }`}
-                      title={flat.occupancyStatus}
-                    />
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditFlatModal(flat)}
+                        title="Edit Flat"
+                        className="p-1 text-slate-400 hover:text-indigo-600 rounded hover:bg-indigo-50 transition"
+                      >
+                        <Edit2 className="w-3 h-3" />
+                      </button>
+                      {flat.occupancyStatus === 'VACANT' && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteFlat(flat)}
+                          title="Delete Vacant Flat"
+                          className="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-rose-50 transition"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          flat.occupancyStatus === 'OWNER_OCCUPIED'
+                            ? 'bg-emerald-500'
+                            : flat.occupancyStatus === 'TENANT_OCCUPIED'
+                            ? 'bg-teal-500'
+                            : 'bg-slate-300'
+                        }`}
+                        title={flat.occupancyStatus}
+                      />
+                    </div>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-0.5">{flat.wingName || 'Wing'}</p>
                 </div>
@@ -317,7 +397,7 @@ export const PropertyManagementPage: React.FC = () => {
 
       {/* Modal: Add Building */}
       {showAddBuilding && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex justify-between items-center pb-3 border-b border-slate-100 mb-4">
               <h3 className="font-bold text-slate-900 text-base">Add New Building / Tower</h3>
@@ -367,7 +447,7 @@ export const PropertyManagementPage: React.FC = () => {
 
       {/* Modal: Add Wing */}
       {showAddWing && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex justify-between items-center pb-3 border-b border-slate-100 mb-4">
               <h3 className="font-bold text-slate-900 text-base">Add Wing to Building</h3>
@@ -410,7 +490,7 @@ export const PropertyManagementPage: React.FC = () => {
 
       {/* Modal: Register Flat */}
       {showAddFlat && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex justify-between items-center pb-3 border-b border-slate-100 mb-4">
               <h3 className="font-bold text-slate-900 text-base">Register Flat Unit</h3>
@@ -507,6 +587,65 @@ export const PropertyManagementPage: React.FC = () => {
               <div className="flex justify-end gap-2 pt-3">
                 <button type="button" onClick={() => setShowAddFlat(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-bold">Cancel</button>
                 <button type="submit" className="px-5 py-2 bg-emerald-500 text-white rounded-xl font-bold">Register Flat</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Edit Flat */}
+      {editingFlat && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-100 mb-4">
+              <h3 className="font-bold text-slate-900 text-base">Edit Flat {editingFlat.flatNumber}</h3>
+              <button onClick={() => setEditingFlat(null)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleUpdateFlat} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Flat Type</label>
+                <select
+                  value={editFlatForm.flatType}
+                  onChange={(e) => setEditFlatForm({ ...editFlatForm, flatType: e.target.value })}
+                  className="w-full border border-slate-200 rounded-lg p-2 focus:border-emerald-500 focus:outline-none"
+                >
+                  <option value="1BHK">1BHK</option>
+                  <option value="2BHK">2BHK</option>
+                  <option value="3BHK">3BHK</option>
+                  <option value="4BHK">4BHK</option>
+                  <option value="PENTHOUSE">Penthouse</option>
+                  <option value="STUDIO">Studio</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Square Feet</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  min={50}
+                  value={editFlatForm.squareFeet}
+                  onChange={(e) => setEditFlatForm({ ...editFlatForm, squareFeet: parseFloat(e.target.value) || 100 })}
+                  className="w-full border border-slate-200 rounded-lg p-2 focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Occupancy Status</label>
+                <select
+                  value={editFlatForm.occupancyStatus}
+                  onChange={(e) => setEditFlatForm({ ...editFlatForm, occupancyStatus: e.target.value })}
+                  className="w-full border border-slate-200 rounded-lg p-2 focus:border-emerald-500 focus:outline-none"
+                >
+                  <option value="VACANT">VACANT</option>
+                  <option value="OWNER_OCCUPIED">OWNER_OCCUPIED</option>
+                  <option value="TENANT_OCCUPIED">TENANT_OCCUPIED</option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditingFlat(null)} className="px-4 py-2 bg-slate-100 rounded-xl font-bold">Cancel</button>
+                <button type="submit" disabled={savingFlatEdit} className="px-5 py-2 bg-emerald-500 text-white rounded-xl font-bold disabled:opacity-50">
+                  {savingFlatEdit ? 'Saving...' : 'Save Changes'}
+                </button>
               </div>
             </form>
           </div>
