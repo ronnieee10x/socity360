@@ -438,10 +438,10 @@ This project was developed by the engineering team below. Feel free to connect w
 |:---:|:---:|:---:|
 | **Rohan Sonwane** | Project Lead, Full-Stack Architect, Backend & Cybersecurity | [@ronnieee10x](https://github.com/ronnieee10x) |
 | **Mrunmayee Jadhav** | Frontend Lead, UI/UX Design, Integration & Cybersecurity | [@mrunmayee2113](https://github.com/mrunmayee2113) |
-| **Saksham Kale** | Manual Testing & Bug Reporting | [@SakshamKale](https://github.com/SakshamKale) |
+| **Saksham Kale** | Backend Lead, Manual Testing & Bug Reporting | [@SakshamKale](https://github.com/SakshamKale) |
 | **Samiksha Nagrale** | Technical Documentation & Report |[@samikshanagrale2724](https://github.com/samikshanagrale2724) |
 | **Sneha Chakure** | Requirement Gathering & Research | [@snehaa08x](https://github.com/snehaa08x) |
-| **Anjali Bandare** | Presentation & Project Coordination | [@aanjali04!](https://github.com/aanjali04!) |
+| **Anjali Bandare** | Frontend & UI/UX| [@aanjali04!](https://github.com/aanjali04!) |
 
 ---
 
