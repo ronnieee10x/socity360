@@ -455,4 +455,4 @@ This project was developed by the engineering team below. Feel free to connect w
 
 <p align="center">
   <strong>Society360 — One Platform. Every Society. Smarter Living.</strong>
-</p>
+</p>Contributed by Mrunmayee Jadhav.
